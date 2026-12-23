@@ -55,7 +55,7 @@ interface AuthedRequest extends Request {
   authTokenHash?: string;
 }
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 3012);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const app = express();

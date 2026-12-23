@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:3000`. If `VELORA_ADMIN_USERNAME` and `VELORA_ADMIN_PASSWORD` are unset on first launch, complete the one-time **Initial Administrator Setup** form.
+Visit `http://localhost:3012`. If `VELORA_ADMIN_USERNAME` and `VELORA_ADMIN_PASSWORD` are unset on first launch, complete the one-time **Initial Administrator Setup** form.
 
 ## Production Deployment
 
