@@ -1,0 +1,699 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Edit3, RefreshCw, Search, Trash2 } from 'lucide-react';
+import {
+  END_PRODUCTS,
+  QUALITY_GROUPS,
+  buildCodeDescription,
+  type CompositionType,
+  type EndProduct,
+  type QualityRecord,
+  type SafeUser,
+} from '../../../shared/types.ts';
+import { apiRequest, can } from '../../lib/api.ts';
+import {
+  btnPrimaryCls,
+  btnSecondaryCls,
+  ConfirmDialog,
+  inputCls,
+  labelCls,
+  StatusLabel,
+} from '../ui/Primitives.tsx';
+
+type PickerTab = {
+  key: keyof Pick<
+    QualityRecord,
+    | 'wasCode'
+    | 'wfsCode'
+    | 'pCode'
+    | 'fCode'
+    | 'tCode'
+    | 'wadCode'
+    | 'wfdCode'
+    | 'wafCode'
+    | 'wffCode'
+    | 'wabCode'
+    | 'wfbCode'
+    | 'bCode'
+  >;
+  compType: CompositionType;
+  code: string;
+  label: string;
+};
+
+const PICKER_TABS: PickerTab[] = [
+  { key: 'wasCode', compType: 'count_warp', code: 'WAS', label: 'Unique Count Number (Warp)' },
+  { key: 'wfsCode', compType: 'count_weft', code: 'WFS', label: 'Unique Count Number (Weft)' },
+  { key: 'pCode', compType: 'packing', code: 'P', label: 'Unique Packing Qty & Form' },
+  { key: 'fCode', compType: 'fabric', code: 'F', label: 'Unique Fabric Composition' },
+  { key: 'tCode', compType: 'ply', code: 'T', label: 'Unique Ply Nos.' },
+  { key: 'wadCode', compType: 'finisher_drawing_warp', code: 'WAD', label: 'Finisher Drawing (Warp)' },
+  { key: 'wfdCode', compType: 'finisher_drawing_weft', code: 'WFD', label: 'Finisher Drawing (Weft)' },
+  { key: 'wafCode', compType: 'finisher_card_warp', code: 'WAF', label: 'Finisher Card (Warp)' },
+  { key: 'wffCode', compType: 'finisher_card_weft', code: 'WFF', label: 'Finisher Card (Weft)' },
+  { key: 'wabCode', compType: 'batch_warp', code: 'WAB', label: 'Batch Composition (Warp)' },
+  { key: 'wfbCode', compType: 'batch_weft', code: 'WFB', label: 'Batch Composition (Weft)' },
+  { key: 'bCode', compType: 'bag', code: 'B', label: 'Unique Bag Composition' },
+];
+
+function emptyQualityForm(nextCode: number) {
+  return {
+    qualityCode: nextCode,
+    oldQualityCode: '',
+    endProduct: 'Yarn' as EndProduct,
+    oddQuality: false,
+    qualityGroup: '',
+    groupDescription: '',
+    baleWeightKgs: '',
+    packsheetWeightKgs: '',
+    qualityNameCgs: '',
+    qualityNameFps: '',
+    hsnCode: '',
+    batchCode: '',
+    standardMoisture: '17.5',
+    noOfChatak: '',
+    chatakConversionRate: '',
+    twistPerInch: '',
+    targetEfficiency: '',
+    deliverySpeedRpm: '',
+    calculationShot: '',
+    rate: '',
+    effectiveFrom: new Date().toISOString().slice(0, 10),
+    targetProductionDoffKg: '',
+    targetProdPerMachineKg: '',
+    standardProduction: '',
+    standardSpindles: '',
+    inputOutputRatio: '',
+    factor: '',
+    swTwReqdPerYard: '',
+    finisherLength: '',
+    pCode: 0,
+    fCode: 0,
+    wasCode: 0,
+    wfsCode: 0,
+    tCode: 0,
+    wadCode: 0,
+    wfdCode: 0,
+    wafCode: 0,
+    wffCode: 0,
+    wabCode: 0,
+    wfbCode: 0,
+    bCode: 0,
+  };
+}
+
+export function QualityCreationView({
+  user,
+  onNotify,
+}: {
+  user: SafeUser;
+  onNotify: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
+}) {
+  const [activeTab, setActiveTab] = useState<PickerTab>(PICKER_TABS[0]);
+  const [tabRecords, setTabRecords] = useState<Record<string, unknown>[]>([]);
+  const [nextCode, setNextCode] = useState(10997);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(() => emptyQualityForm(10997));
+  const [matchedQualities, setMatchedQualities] = useState<QualityRecord[]>([]);
+  const [qualityList, setQualityList] = useState<QualityRecord[]>([]);
+  const [listSearch, setListSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<QualityRecord | null>(null);
+
+  const canCreate = can(user, 'quality_creation', 'create');
+  const canEdit = can(user, 'quality_creation', 'edit');
+  const canDelete = can(user, 'quality_creation', 'delete');
+
+  const loadMeta = useCallback(async () => {
+    try {
+      const [nc, qRes] = await Promise.all([
+        apiRequest<{ nextCode: number }>('/api/qualities/next-code'),
+        apiRequest<{ records: QualityRecord[] }>(`/api/qualities?pageSize=100&search=${encodeURIComponent(listSearch)}`),
+      ]);
+      setNextCode(nc.nextCode);
+      if (!editingId) {
+        setForm((p) => ({ ...p, qualityCode: nc.nextCode }));
+      }
+      setQualityList(qRes.records);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to load qualities.');
+    }
+  }, [listSearch, editingId, onNotify]);
+
+  useEffect(() => {
+    loadMeta();
+  }, [loadMeta]);
+
+  useEffect(() => {
+    apiRequest<{ records: Record<string, unknown>[] }>(`/api/compositions/${activeTab.compType}?status=active`)
+      .then((res) => setTabRecords(res.records))
+      .catch(() => setTabRecords([]));
+  }, [activeTab]);
+
+  // Live duplicate composition matching
+  useEffect(() => {
+    const qs = new URLSearchParams({
+      pCode: String(form.pCode),
+      fCode: String(form.fCode),
+      wasCode: String(form.wasCode),
+      wfsCode: String(form.wfsCode),
+      tCode: String(form.tCode),
+      wadCode: String(form.wadCode),
+      wfdCode: String(form.wfdCode),
+      wafCode: String(form.wafCode),
+      wffCode: String(form.wffCode),
+      wabCode: String(form.wabCode),
+      wfbCode: String(form.wfbCode),
+      bCode: String(form.bCode),
+      excludeId: editingId || '',
+    });
+    apiRequest<{ matches: QualityRecord[] }>(`/api/qualities/match?${qs.toString()}`)
+      .then((res) => setMatchedQualities(res.matches))
+      .catch(() => setMatchedQualities([]));
+  }, [
+    form.pCode,
+    form.fCode,
+    form.wasCode,
+    form.wfsCode,
+    form.tCode,
+    form.wadCode,
+    form.wfdCode,
+    form.wafCode,
+    form.wffCode,
+    form.wabCode,
+    form.wfbCode,
+    form.bCode,
+    editingId,
+  ]);
+
+  const codePreview = buildCodeDescription(form);
+
+  const handleRefresh = () => {
+    setEditingId(null);
+    setForm(emptyQualityForm(nextCode));
+  };
+
+  const handleEditQuality = (q: QualityRecord) => {
+    setEditingId(q.id);
+    setForm({
+      qualityCode: q.qualityCode,
+      oldQualityCode: q.oldQualityCode || '',
+      endProduct: q.endProduct,
+      oddQuality: q.oddQuality,
+      qualityGroup: q.qualityGroup,
+      groupDescription: q.groupDescription,
+      baleWeightKgs: q.baleWeightKgs != null ? String(q.baleWeightKgs) : '',
+      packsheetWeightKgs: q.packsheetWeightKgs != null ? String(q.packsheetWeightKgs) : '',
+      qualityNameCgs: q.qualityNameCgs,
+      qualityNameFps: q.qualityNameFps,
+      hsnCode: q.hsnCode,
+      batchCode: q.batchCode,
+      standardMoisture: q.standardMoisture != null ? String(q.standardMoisture) : '',
+      noOfChatak: q.noOfChatak != null ? String(q.noOfChatak) : '',
+      chatakConversionRate: q.chatakConversionRate != null ? String(q.chatakConversionRate) : '',
+      twistPerInch: q.twistPerInch != null ? String(q.twistPerInch) : '',
+      targetEfficiency: q.targetEfficiency != null ? String(q.targetEfficiency) : '',
+      deliverySpeedRpm: q.deliverySpeedRpm != null ? String(q.deliverySpeedRpm) : '',
+      calculationShot: q.calculationShot != null ? String(q.calculationShot) : '',
+      rate: q.rate != null ? String(q.rate) : '',
+      effectiveFrom: q.effectiveFrom || '',
+      targetProductionDoffKg: q.targetProductionDoffKg != null ? String(q.targetProductionDoffKg) : '',
+      targetProdPerMachineKg: q.targetProdPerMachineKg != null ? String(q.targetProdPerMachineKg) : '',
+      standardProduction: q.standardProduction != null ? String(q.standardProduction) : '',
+      standardSpindles: q.standardSpindles != null ? String(q.standardSpindles) : '',
+      inputOutputRatio: q.inputOutputRatio != null ? String(q.inputOutputRatio) : '',
+      factor: q.factor != null ? String(q.factor) : '',
+      swTwReqdPerYard: q.swTwReqdPerYard != null ? String(q.swTwReqdPerYard) : '',
+      finisherLength: q.finisherLength != null ? String(q.finisherLength) : '',
+      pCode: q.pCode,
+      fCode: q.fCode,
+      wasCode: q.wasCode,
+      wfsCode: q.wfsCode,
+      tCode: q.tCode,
+      wadCode: q.wadCode,
+      wfdCode: q.wfdCode,
+      wafCode: q.wafCode,
+      wffCode: q.wffCode,
+      wabCode: q.wabCode,
+      wfbCode: q.wfbCode,
+      bCode: q.bCode,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      if (editingId) {
+        await apiRequest(`/api/qualities/${editingId}`, {
+          method: 'PUT',
+          body: JSON.stringify(form),
+        });
+        onNotify('success', `Quality ${form.qualityCode} updated.`);
+      } else {
+        const res = await apiRequest<{ record: QualityRecord }>('/api/qualities', {
+          method: 'POST',
+          body: JSON.stringify(form),
+        });
+        onNotify('success', `Quality ${res.record.qualityCode} created and submitted for approval.`);
+      }
+      handleRefresh();
+      await loadMeta();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to save quality.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await apiRequest(`/api/qualities/${deleteTarget.id}`, { method: 'DELETE' });
+      onNotify('success', `Quality ${deleteTarget.qualityCode} deleted.`);
+      setDeleteTarget(null);
+      await loadMeta();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to delete quality.');
+      setDeleteTarget(null);
+    }
+  };
+
+  const setF = (k: keyof typeof form, v: string | number | boolean) =>
+    setForm((prev) => ({ ...prev, [k]: v }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            Quality Creation / Updation
+          </h1>
+          <p className="mt-1 font-mono text-xs text-[#5B6472] dark:text-[#9AA4B2] break-all">
+            {codePreview}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor="end-product-select" className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] whitespace-nowrap">
+              End Product
+            </label>
+            <select
+              id="end-product-select"
+              value={form.endProduct}
+              onChange={(e) => setF('endProduct', e.target.value as EndProduct)}
+              className={`${inputCls} w-44 py-1.5`}
+            >
+              {END_PRODUCTS.map((ep) => (
+                <option key={ep} value={ep}>{ep}</option>
+              ))}
+            </select>
+          </div>
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#D6DBE3] dark:border-[#2B323D] bg-white dark:bg-[#161B22] text-xs font-medium cursor-pointer whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={form.oddQuality}
+              onChange={(e) => setF('oddQuality', e.target.checked)}
+              className="accent-[#A61C24]"
+            />
+            <span>Odd Quality</span>
+          </label>
+        </div>
+      </div>
+
+      {/* Composition Picker Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left vertical tabs */}
+        <div className="lg:col-span-3 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-2 space-y-0.5 max-h-[380px] overflow-y-auto">
+          {PICKER_TABS.map((tab) => {
+            const active = activeTab.key === tab.key;
+            const selectedCode = form[tab.key];
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left cursor-pointer ${
+                  active
+                    ? 'bg-[#A61C24] text-white'
+                    : 'text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832]'
+                }`}
+              >
+                <span className="truncate">{tab.label}</span>
+                <span className={`font-mono text-[11px] shrink-0 ${active ? 'text-white/90' : selectedCode > 0 ? 'text-[#A61C24] dark:text-[#E04F58] font-semibold' : 'text-[#9CA3AF]'}`}>
+                  {selectedCode > 0 ? `${tab.code}${selectedCode}` : tab.code}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right selector table */}
+        <div className="lg:col-span-9 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden flex flex-col max-h-[380px]">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E2E6EC] dark:border-[#2B323D] bg-[#F8F9FB] dark:bg-[#0D1117]">
+            <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              {activeTab.label} — {activeTab.code}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setF(activeTab.key, 0)}
+              className="text-xs text-[#A61C24] dark:text-[#F87171] hover:underline cursor-pointer"
+            >
+              Un-select ({form[activeTab.key] > 0 ? `Selected: ${form[activeTab.key]}` : 'None'})
+            </button>
+          </div>
+          <div className="overflow-auto flex-1">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-white dark:bg-[#161B22] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+                <tr>
+                  <th className="px-3 py-2 font-medium w-14">Pick</th>
+                  <th className="px-3 py-2 font-medium w-20">Code No.</th>
+                  <th className="px-3 py-2 font-medium">Specification</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+                {tabRecords.map((rec) => {
+                  const codeNo = Number(rec.codeNo);
+                  const selected = form[activeTab.key] === codeNo;
+                  const summary =
+                    activeTab.compType === 'packing'
+                      ? `${rec.quantity} ${rec.uom} · ${rec.type} · ${rec.packageForm}`
+                      : activeTab.compType === 'fabric'
+                        ? `${rec.quality} · CGS ${rec.cgsWidth ?? '—'}cm / ${rec.cgsGsm ?? '—'} GSM · FPS ${rec.fpsWidth ?? '—'}" / ${rec.fpsOzsYd ?? '—'} oz`
+                        : activeTab.compType === 'bag'
+                          ? `${rec.bagType} · ${rec.cgsLengthCms}×${rec.cgsWidth1Cms}cm · ${rec.gmsPerBag}g (${rec.ozsPerBag} oz)`
+                          : activeTab.compType === 'batch_warp' || activeTab.compType === 'batch_weft'
+                            ? `Count ${rec.count} · ${rec.batchName} (${rec.totalPercentage}% / ${rec.totalJuteReqd})`
+                            : activeTab.compType === 'ply'
+                              ? `Count ${rec.count} · Ply ${rec.ply}`
+                              : rec.sliverWeightLbs !== undefined
+                                ? `Count ${rec.count} · Sliver Wt ${rec.sliverWeightLbs} Lbs`
+                                : `Count ${rec.count}${rec.numberOfPly ? ` · ${rec.numberOfPly} Ply` : ''}`;
+
+                  return (
+                    <tr
+                      key={String(rec.id)}
+                      onClick={() => setF(activeTab.key, codeNo)}
+                      className={`cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20'
+                          : 'hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]'
+                      }`}
+                    >
+                      <td className="px-3 py-2">
+                        <input
+                          type="radio"
+                          name={`picker-${activeTab.key}`}
+                          checked={selected}
+                          onChange={() => setF(activeTab.key, codeNo)}
+                          className="accent-[#A61C24]"
+                          aria-label={`Select code ${codeNo}`}
+                        />
+                      </td>
+                      <td className="px-3 py-2 font-mono font-semibold tabular-nums">{codeNo}</td>
+                      <td className="px-3 py-2">{summary}</td>
+                    </tr>
+                  );
+                })}
+                {tabRecords.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="p-6 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                      No active entries in this master.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Main 26-Field Quality Form + Matched List */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <form
+          onSubmit={handleSave}
+          className="xl:col-span-5 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between border-b border-[#EEF0F4] dark:border-[#232A35] pb-3 mb-2">
+            <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              {editingId ? `Editing Quality ${form.qualityCode}` : 'Quality Specification Details'}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Quality Code</label>
+              <input type="text" disabled value={form.qualityCode} className={`${inputCls} font-mono`} />
+            </div>
+            <div>
+              <label className={labelCls}>Old Quality Code</label>
+              <input type="text" value={form.oldQualityCode} onChange={(e) => setF('oldQualityCode', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Quality Group</label>
+              <select required value={form.qualityGroup} onChange={(e) => setF('qualityGroup', e.target.value)} className={inputCls}>
+                <option value="">Select Group</option>
+                {QUALITY_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>HSN Code</label>
+              <input type="text" required value={form.hsnCode} onChange={(e) => setF('hsnCode', e.target.value)} placeholder="e.g. 53071010" className={`${inputCls} font-mono`} />
+            </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>Group Description</label>
+            <input type="text" required value={form.groupDescription} onChange={(e) => setF('groupDescription', e.target.value)} className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Quality Name (CGS)</label>
+            <input type="text" required value={form.qualityNameCgs} onChange={(e) => setF('qualityNameCgs', e.target.value)} className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Quality Name (FPS)</label>
+            <input type="text" value={form.qualityNameFps} onChange={(e) => setF('qualityNameFps', e.target.value)} placeholder="Defaults to CGS name if left blank" className={inputCls} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#EEF0F4] dark:border-[#232A35]">
+            <div>
+              <label className={labelCls}>Bale Weight (kgs)</label>
+              <input type="number" step="any" value={form.baleWeightKgs} onChange={(e) => setF('baleWeightKgs', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Packsheet Weight (kgs)</label>
+              <input type="number" step="any" value={form.packsheetWeightKgs} onChange={(e) => setF('packsheetWeightKgs', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Batch Code</label>
+              <input type="text" value={form.batchCode} onChange={(e) => setF('batchCode', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Standard Moisture</label>
+              <input type="number" step="any" value={form.standardMoisture} onChange={(e) => setF('standardMoisture', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>No. of Chatak</label>
+              <input type="number" step="any" value={form.noOfChatak} onChange={(e) => setF('noOfChatak', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Chatak Conversion Rate</label>
+              <input type="number" step="any" value={form.chatakConversionRate} onChange={(e) => setF('chatakConversionRate', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Twist/inch</label>
+              <input type="number" step="any" value={form.twistPerInch} onChange={(e) => setF('twistPerInch', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Target efficiency</label>
+              <input type="number" step="any" value={form.targetEfficiency} onChange={(e) => setF('targetEfficiency', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Delivery Speed (RPM)</label>
+              <input type="number" step="any" value={form.deliverySpeedRpm} onChange={(e) => setF('deliverySpeedRpm', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Calculation Shot</label>
+              <input type="number" step="any" value={form.calculationShot} onChange={(e) => setF('calculationShot', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Rate</label>
+              <input type="number" step="any" value={form.rate} onChange={(e) => setF('rate', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Effective From</label>
+              <input type="date" value={form.effectiveFrom} onChange={(e) => setF('effectiveFrom', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Target Prod. DOFF (Kg)</label>
+              <input type="number" step="any" value={form.targetProductionDoffKg} onChange={(e) => setF('targetProductionDoffKg', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Target Prod. / Machine (Kg)</label>
+              <input type="number" step="any" value={form.targetProdPerMachineKg} onChange={(e) => setF('targetProdPerMachineKg', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Standard Production</label>
+              <input type="number" step="any" value={form.standardProduction} onChange={(e) => setF('standardProduction', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Standard Spindles</label>
+              <input type="number" step="any" value={form.standardSpindles} onChange={(e) => setF('standardSpindles', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Input Output Ratio</label>
+              <input type="number" step="any" value={form.inputOutputRatio} onChange={(e) => setF('inputOutputRatio', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Factor</label>
+              <input type="number" step="any" value={form.factor} onChange={(e) => setF('factor', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>SW. TW. REQD PER YARD</label>
+              <input type="number" step="any" value={form.swTwReqdPerYard} onChange={(e) => setF('swTwReqdPerYard', e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Finisher Length</label>
+              <input type="number" step="any" value={form.finisherLength} onChange={(e) => setF('finisherLength', e.target.value)} className={inputCls} />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EEF0F4] dark:border-[#232A35]">
+            <button type="button" onClick={handleRefresh} className={btnSecondaryCls}>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+            {(editingId ? canEdit : canCreate) && (
+              <button type="submit" disabled={saving} className={btnPrimaryCls}>
+                {saving ? 'Saving...' : editingId ? 'Update' : 'Save'}
+              </button>
+            )}
+          </div>
+        </form>
+
+        {/* Right Side: Matched List + Quality List */}
+        <div className="xl:col-span-7 space-y-5">
+          {/* Composition Matched Quality List */}
+          <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D] flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[#A61C24] dark:text-[#F87171]">
+                Composition Matched Quality List
+              </h2>
+              <span className="font-mono text-xs text-[#5B6472] dark:text-[#9AA4B2] tabular-nums">
+                {matchedQualities.length} match{matchedQualities.length === 1 ? '' : 'es'}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Code</th>
+                    <th className="px-3 py-2 font-medium">CGS Name</th>
+                    <th className="px-3 py-2 font-medium">HSNC</th>
+                    <th className="px-3 py-2 font-medium">Composition Code Description</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+                  {matchedQualities.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-4 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                        No existing qualities match this exact composition signature.
+                      </td>
+                    </tr>
+                  ) : (
+                    matchedQualities.map((m) => (
+                      <tr key={m.id} className="bg-[#FEF3C7]/40 dark:bg-[#451A03]/20">
+                        <td className="px-3 py-2 font-mono font-semibold tabular-nums">{m.qualityCode}</td>
+                        <td className="px-3 py-2 max-w-[200px] truncate">{m.qualityNameCgs}</td>
+                        <td className="px-3 py-2 font-mono">{m.hsnCode}</td>
+                        <td className="px-3 py-2 font-mono text-[11px]">{m.codeDescription}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Quality List */}
+          <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Quality List</h2>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-[#8A94A3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search By Quality Code/Name/Group"
+                  value={listSearch}
+                  onChange={(e) => setListSearch(e.target.value)}
+                  className={`${inputCls} pl-8 py-1.5 text-xs`}
+                />
+              </div>
+            </div>
+            <div className="overflow-x-auto max-h-[560px]">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Old</th>
+                    <th className="px-3 py-2 font-medium">New</th>
+                    <th className="px-3 py-2 font-medium">Group</th>
+                    <th className="px-3 py-2 font-medium">Name</th>
+                    <th className="px-3 py-2 font-medium">HSNC</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium text-right">Edit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+                  {qualityList.map((q) => (
+                    <tr key={q.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#5B6472] dark:text-[#9AA4B2]">{q.oldQualityCode || '—'}</td>
+                      <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
+                      <td className="px-3 py-2.5 max-w-[200px] truncate" title={q.qualityNameCgs}>{q.qualityNameCgs}</td>
+                      <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
+                      <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditQuality(q)}
+                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
+                              aria-label={`Edit quality ${q.qualityCode}`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(q)}
+                              className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
+                              aria-label={`Delete quality ${q.qualityCode}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Quality Record"
+        message={`Delete quality ${deleteTarget?.qualityCode} (${deleteTarget?.qualityGroup})? This action is permanently recorded in the audit log.`}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}

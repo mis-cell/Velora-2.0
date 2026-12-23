@@ -1,0 +1,29 @@
+name: velora2
+
+services:
+  velora2_app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: velora2_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Bound to loopback on a dedicated port — verify unused before starting
+      - "127.0.0.1:${VELORA2_HOST_PORT:-3042}:3000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - velora2_network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  velora2_network:
+    name: velora2_network
+    driver: bridge

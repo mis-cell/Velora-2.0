@@ -1,0 +1,155 @@
+import { useEffect, useState } from 'react';
+import { Download, Printer } from 'lucide-react';
+import type { CompositionSummaryItem, QualityRecord, SafeUser } from '../../../shared/types.ts';
+import { apiRequest, can, downloadExport, formatDateTime, formatNum } from '../../lib/api.ts';
+import { btnPrimaryCls, btnSecondaryCls, StatusLabel } from '../ui/Primitives.tsx';
+
+interface ReportSummary {
+  generatedAt: string;
+  organizationName: string;
+  compositionSummary: CompositionSummaryItem[];
+  qualitiesByStatus: { Approved: number; Pending: number; Rejected: number };
+  qualities: QualityRecord[];
+}
+
+export function ReportsView({ user }: { user: SafeUser }) {
+  const [data, setData] = useState<ReportSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiRequest<ReportSummary>('/api/reports/summary')
+      .then(setData)
+      .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load reports.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const canExport = can(user, 'reports', 'export');
+  const canPrint = can(user, 'reports', 'print');
+
+  if (loading) {
+    return <div className="py-12 text-center text-xs text-[#5B6472]">Preparing quality register report...</div>;
+  }
+  if (error || !data) {
+    return <div className="py-12 text-center text-xs text-[#B91C1C]">{error || 'Unable to generate report.'}</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+            {data.organizationName} · Generated {formatDateTime(data.generatedAt)}
+          </p>
+          <h1 className="mt-0.5 font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            Reports & Export
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          {canPrint && (
+            <button type="button" onClick={() => window.print()} className={btnSecondaryCls}>
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Register</span>
+            </button>
+          )}
+          {canExport && (
+            <>
+              <button type="button" onClick={() => downloadExport('qualities', 'csv')} className={btnPrimaryCls}>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+              <button type="button" onClick={() => downloadExport('qualities', 'json')} className={btnSecondaryCls}>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export JSON</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Status Summary Strip */}
+      <div className="grid grid-cols-3 gap-4">
+        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
+          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Approved Qualities</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#15803D] dark:text-[#4ADE80] tabular-nums">{data.qualitiesByStatus.Approved}</p>
+        </div>
+        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
+          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Pending Approval</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#B45309] dark:text-[#FBBF24] tabular-nums">{data.qualitiesByStatus.Pending}</p>
+        </div>
+        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
+          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Rejected Qualities</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#B91C1C] dark:text-[#F87171] tabular-nums">{data.qualitiesByStatus.Rejected}</p>
+        </div>
+      </div>
+
+      {/* Complete Quality Specification Register */}
+      <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+          <h2 className="text-sm font-semibold">Quality Master Register ({data.qualities.length})</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <tr>
+                <th className="px-3 py-2.5 font-medium">Code</th>
+                <th className="px-3 py-2.5 font-medium">Product</th>
+                <th className="px-3 py-2.5 font-medium">Group</th>
+                <th className="px-3 py-2.5 font-medium">HSN</th>
+                <th className="px-3 py-2.5 font-medium">Code Description</th>
+                <th className="px-3 py-2.5 font-medium text-right">Bale Wt</th>
+                <th className="px-3 py-2.5 font-medium text-right">Pack Wt</th>
+                <th className="px-3 py-2.5 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              {data.qualities.map((q) => (
+                <tr key={q.id}>
+                  <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{q.endProduct}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
+                  <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
+                  <td className="px-3 py-2.5 font-mono text-[11px]">{q.codeDescription}</td>
+                  <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.baleWeightKgs, 3)}</td>
+                  <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.packsheetWeightKgs, 3)}</td>
+                  <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Composition Inventory Summary */}
+      <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+          <h2 className="text-sm font-semibold">Composition Master Inventory</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Prefix</th>
+                <th className="px-4 py-2.5 font-medium">Composition Master</th>
+                <th className="px-4 py-2.5 font-medium text-right">Total</th>
+                <th className="px-4 py-2.5 font-medium text-right">Active</th>
+                <th className="px-4 py-2.5 font-medium text-right">Inactive</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              {data.compositionSummary.map((c) => (
+                <tr key={c.type}>
+                  <td className="px-4 py-2.5 font-mono font-semibold text-[#A61C24] dark:text-[#E04F58]">{c.code}</td>
+                  <td className="px-4 py-2.5">{c.title}</td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-right">{c.total}</td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-right text-[#15803D] dark:text-[#4ADE80]">{c.active}</td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-right text-[#5B6472] dark:text-[#9AA4B2]">{c.total - c.active}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Velora 2.0",
+  "description": "Enterprise textile quality, composition master, approval workflow, buyer description, and RBAC management platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
