@@ -33,4 +33,6 @@ Visit `http://localhost:3000`. If `VELORA_ADMIN_USERNAME` and `VELORA_ADMIN_PASS
 
 ## Production Deployment
 
-See [docs/DEPLOYMENT_UBUNTU_24_04.md](docs/DEPLOYMENT_UBUNTU_24_04.md) and [database/velora2_schema.sql](database/velora2_schema.sql) for isolated deployment alongside existing applications and databases (targeting independent database `velora2`).
+**Important:** Do **not** deploy this repository with **GitHub Pages**. GitHub Pages serves raw static files only, cannot compile `src/main.tsx`, and cannot run the Express backend (`server.ts`) required for authentication, RBAC, session enforcement, audit logs, and API routes.
+
+Deploy Velora 2.0 using Node.js / Docker Compose on your Ubuntu 24.04 LTS server instead. See [docs/DEPLOYMENT_UBUNTU_24_04.md](docs/DEPLOYMENT_UBUNTU_24_04.md) and [database/velora2_schema.sql](database/velora2_schema.sql) for isolated deployment alongside existing applications and databases (targeting independent database `velora2`).
