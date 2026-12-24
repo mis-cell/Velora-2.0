@@ -75,6 +75,103 @@ const PICKER_TABS: PickerTab[] = [
   { key: 'bCode', compType: 'bag', code: 'B', label: 'Unique Bag Composition' },
 ];
 
+const QUALITY_GROUP_FILTER_OPTIONS: EndProduct[] = [
+  'Bag',
+  'Sale Yarn',
+  'Felt',
+  'Knitted Fabric',
+  'Square Sheet',
+  'Fabric',
+  'Webbing',
+  'Twin',
+  'Blended Yarn',
+  'Blended Fabric',
+  'Yarn',
+  'Soil Saver',
+];
+
+function getVisiblePickerTabs(endProduct: EndProduct, formValues: Record<PickerTab['key'], number>): PickerTab[] {
+  const isBag = BAG_END_PRODUCTS.includes(endProduct);
+  const isFabric = FABRIC_END_PRODUCTS.includes(endProduct);
+  return PICKER_TABS.filter((tab) => {
+    // Keep any tab that already has a selected code so nothing is hidden on existing records
+    if (formValues[tab.key] > 0) return true;
+    if (isBag) {
+      return tab.key !== 'tCode';
+    }
+    if (isFabric) {
+      return tab.key !== 'tCode' && tab.key !== 'bCode';
+    }
+    // Yarn / Twin / Sale Yarn / Blended Yarn (matches reference screenshot order)
+    return tab.key !== 'fCode' && tab.key !== 'bCode';
+  });
+}
+
+function getPickerColumns(compType: CompositionType): Array<{ header: string; render: (rec: Record<string, unknown>) => React.ReactNode; align?: 'right' }> {
+  const fmt = (v: unknown) => (v === null || v === undefined || v === '' ? '' : String(v));
+  switch (compType) {
+    case 'count_warp':
+      return [
+        { header: 'Warp Count', render: (r) => fmt(r.count) },
+        { header: 'Number of Ply', render: (r) => fmt(r.numberOfPly) },
+      ];
+    case 'count_weft':
+      return [
+        { header: 'Weft Count', render: (r) => fmt(r.count) },
+        { header: 'Number of Ply', render: (r) => fmt(r.numberOfPly) },
+      ];
+    case 'packing':
+      return [
+        { header: 'Quantity', render: (r) => fmt(r.quantity) },
+        { header: 'UOM', render: (r) => fmt(r.uom) },
+        { header: 'Type', render: (r) => fmt(r.type) },
+        { header: 'Package Form', render: (r) => fmt(r.packageForm) },
+      ];
+    case 'fabric':
+      return [
+        { header: 'Quality', render: (r) => fmt(r.quality) },
+        { header: 'Width (cms)', render: (r) => fmt(r.cgsWidth) },
+        { header: 'Ends', render: (r) => fmt(r.cgsEnds) },
+        { header: 'Picks', render: (r) => fmt(r.cgsPicks) },
+        { header: 'GSM', render: (r) => fmt(r.cgsGsm) },
+        { header: 'Ozs/Yd', render: (r) => fmt(r.fpsOzsYd) },
+      ];
+    case 'ply':
+      return [
+        { header: 'Count', render: (r) => fmt(r.count) },
+        { header: 'Ply', render: (r) => fmt(r.ply) },
+      ];
+    case 'finisher_drawing_warp':
+    case 'finisher_card_warp':
+      return [
+        { header: 'Warp Count', render: (r) => fmt(r.count) },
+        { header: 'Sliver Weight (lbs)', render: (r) => fmt(r.sliverWeightLbs) },
+      ];
+    case 'finisher_drawing_weft':
+    case 'finisher_card_weft':
+      return [
+        { header: 'Weft Count', render: (r) => fmt(r.count) },
+        { header: 'Sliver Weight (lbs)', render: (r) => fmt(r.sliverWeightLbs) },
+      ];
+    case 'batch_warp':
+    case 'batch_weft':
+      return [
+        { header: 'Count', render: (r) => fmt(r.count) },
+        { header: 'Batch Name', render: (r) => fmt(r.batchName) },
+        { header: 'Total %', render: (r) => fmt(r.totalPercentage) },
+        { header: 'Total Jute Reqd', render: (r) => fmt(r.totalJuteReqd) },
+      ];
+    case 'bag':
+      return [
+        { header: 'Length (cms)', render: (r) => fmt(r.cgsLengthCms) },
+        { header: 'Type', render: (r) => fmt(r.bagType) },
+        { header: 'Width 1 (cms)', render: (r) => fmt(r.cgsWidth1Cms) },
+        { header: 'Gms/Bag', render: (r) => fmt(r.gmsPerBag) },
+        { header: 'Ozs/Bag', render: (r) => fmt(r.ozsPerBag) },
+      ];
+  }
+}
+
 function emptyQualityForm(nextCode: number) {
   return {
     qualityCode: nextCode,
@@ -191,18 +288,42 @@ export function QualityCreationView({
     loadMeta();
   }, [loadMeta]);
 
-  const qualityFilterOptions = useMemo(() => {
-    const groups = new Set<string>(QUALITY_GROUPS);
-    for (const q of qualityList) {
-      if (q.qualityGroup) groups.add(q.qualityGroup);
+  const visibleTabs = useMemo(
+    () => getVisiblePickerTabs(form.endProduct, form),
+    [
+      form.endProduct,
+      form.wasCode,
+      form.wfsCode,
+      form.pCode,
+      form.fCode,
+      form.tCode,
+      form.wadCode,
+      form.wfdCode,
+      form.wafCode,
+      form.wffCode,
+      form.wabCode,
+      form.wfbCode,
+      form.bCode,
+    ]
+  );
+
+  useEffect(() => {
+    if (!visibleTabs.some((t) => t.key === activeTab.key) && visibleTabs[0]) {
+      setActiveTab(visibleTabs[0]);
     }
-    return Array.from(groups).sort().map((g) => ({ value: g, label: g }));
-  }, [qualityList]);
+  }, [visibleTabs, activeTab.key]);
+
+  const pickerColumns = useMemo(() => getPickerColumns(activeTab.compType), [activeTab.compType]);
+
+  const qualityFilterOptions = useMemo(
+    () => QUALITY_GROUP_FILTER_OPTIONS.map((ep) => ({ value: ep, label: ep })),
+    []
+  );
 
   const filteredQualityList = useMemo(() => {
     const s = listSearch.trim().toLowerCase();
     return qualityList.filter((q) => {
-      if (listQualityFilter !== 'all' && q.qualityGroup !== listQualityFilter) return false;
+      if (listQualityFilter !== 'all' && q.endProduct !== listQualityFilter) return false;
       if (!matchesDateRange(q.effectiveFrom || q.createdAt, listFromDate, listToDate)) return false;
       if (!s) return true;
       return (
@@ -431,171 +552,272 @@ export function QualityCreationView({
     setForm((prev) => ({ ...prev, [k]: v }));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
-            Quality Creation / Updation
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label htmlFor="end-product-select" className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] whitespace-nowrap">
-              End Product
-            </label>
-            <select
-              id="end-product-select"
-              value={form.endProduct}
-              disabled={isApprovedLocked}
-              onChange={(e) => setF('endProduct', e.target.value as EndProduct)}
-              className={`${inputCls} w-44 py-1.5`}
-              title={isApprovedLocked ? 'Locked on approved quality — Admin only' : undefined}
-            >
-              {END_PRODUCTS.map((ep) => (
-                <option key={ep} value={ep}>{ep}</option>
-              ))}
-            </select>
-          </div>
-          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#CBD5E1] dark:border-[#243041] bg-white dark:bg-[#111827] text-xs font-medium cursor-pointer whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={form.oddQuality}
-              onChange={(e) => setF('oddQuality', e.target.checked)}
-              className="accent-[#A61C24]"
-            />
-            <span>Odd Quality</span>
-          </label>
-        </div>
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-display text-2xl font-semibold text-[#A61C24] dark:text-[#F87171]">
+          Quality Creation / Updation
+        </h1>
       </div>
 
-      {/* Composition Picker Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left vertical tabs */}
-        <div className="lg:col-span-3 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-2 space-y-0.5 max-h-[380px] overflow-y-auto">
-          {PICKER_TABS.map((tab) => {
-            const active = activeTab.key === tab.key;
-            const selectedCode = form[tab.key];
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors text-left cursor-pointer ${
-                  active
-                    ? 'bg-[#A61C24] text-white'
-                    : 'text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832]'
-                }`}
+      {/* Reference-style 2-Column Composition Picker & Matched Quality List */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Sidebar: Vertical Composition Tabs + Quick Key Identifiers */}
+        <div className="lg:col-span-3 space-y-4">
+          <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden divide-y divide-[#CBD5E1] dark:divide-[#243041]">
+            {visibleTabs.map((tab) => {
+              const active = activeTab.key === tab.key;
+              const selectedCode = form[tab.key];
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-medium transition-colors text-left cursor-pointer ${
+                    active
+                      ? 'bg-[#A61C24] text-white'
+                      : 'text-[#334155] dark:text-[#CBD5E1] bg-white dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                  }`}
+                >
+                  <span className="truncate flex items-center gap-1.5">
+                    {isPickerTabLocked(tab.key) && <Lock className="w-3 h-3 shrink-0 opacity-85" />}
+                    <span className="truncate">{tab.label}</span>
+                  </span>
+                  <span
+                    className={`font-mono text-xs shrink-0 ${
+                      active
+                        ? 'text-white/95 font-semibold'
+                        : selectedCode > 0
+                          ? 'text-[#A61C24] dark:text-[#F87171] font-semibold'
+                          : 'text-[#64748B] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {selectedCode > 0 ? `${tab.code}${selectedCode}` : tab.code}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Code & Group Summary matching reference left panel */}
+          <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden divide-y divide-[#CBD5E1] dark:divide-[#243041] text-xs">
+            <div className="grid grid-cols-12 items-center">
+              <span className="col-span-5 px-3 py-2 bg-[#F1F5F9] dark:bg-[#0B1120] font-medium text-[#334155] dark:text-[#CBD5E1] border-r border-[#CBD5E1] dark:border-[#243041]">
+                Quality Code
+              </span>
+              <span className="col-span-7 px-3 py-2 font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                {form.qualityCode}
+              </span>
+            </div>
+            <div className="grid grid-cols-12 items-center">
+              <span className="col-span-5 px-3 py-2 bg-[#F1F5F9] dark:bg-[#0B1120] font-medium text-[#334155] dark:text-[#CBD5E1] border-r border-[#CBD5E1] dark:border-[#243041]">
+                Quality Group
+              </span>
+              <select
+                disabled={isFieldLocked('qualityGroup')}
+                value={form.qualityGroup}
+                onChange={(e) => setF('qualityGroup', e.target.value)}
+                aria-label="Quick Quality Group"
+                className="col-span-7 px-2.5 py-2 bg-transparent text-[#111827] dark:text-[#F1F5F9] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <span className="truncate flex items-center gap-1.5">
-                  {isPickerTabLocked(tab.key) && <Lock className="w-3 h-3 shrink-0 opacity-80" />}
-                  <span className="truncate">{tab.label}</span>
-                </span>
-                <span className={`font-mono text-[12.5px] shrink-0 ${active ? 'text-white/90' : selectedCode > 0 ? 'text-[#A61C24] dark:text-[#E04F58] font-semibold' : 'text-[#9CA3AF]'}`}>
-                  {selectedCode > 0 ? `${tab.code}${selectedCode}` : tab.code}
-                </span>
-              </button>
-            );
-          })}
+                <option value="">Select Group</option>
+                {QUALITY_GROUPS.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
-        {/* Right selector table */}
-        <div className="lg:col-span-9 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden flex flex-col max-h-[380px]">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#CBD5E1] dark:border-[#243041] bg-[#F1F5F9] dark:bg-[#0B1120]">
-            <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
-              {isPickerTabLocked(activeTab.key) && <Lock className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />}
-              <span>{activeTab.label} — {activeTab.code}</span>
+        {/* Right Side: End Product bar + Multi-column Picker Table + Matched List */}
+        <div className="lg:col-span-9 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-stretch border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden bg-white dark:bg-[#111827]">
+              <label
+                htmlFor="end-product-select"
+                className="px-3.5 py-2 bg-[#F1F5F9] dark:bg-[#0B1120] border-r border-[#CBD5E1] dark:border-[#243041] text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] flex items-center whitespace-nowrap"
+              >
+                End Product
+              </label>
+              <select
+                id="end-product-select"
+                value={form.endProduct}
+                disabled={isApprovedLocked}
+                onChange={(e) => setF('endProduct', e.target.value as EndProduct)}
+                className="px-3 py-2 text-xs font-medium text-[#111827] dark:text-[#F1F5F9] bg-transparent min-w-[180px] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                title={isApprovedLocked ? 'Locked on approved quality — Admin only' : undefined}
+              >
+                {END_PRODUCTS.map((ep) => (
+                  <option key={ep} value={ep}>{ep}</option>
+                ))}
+              </select>
+            </div>
+
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-[#CBD5E1] dark:border-[#243041] bg-white dark:bg-[#111827] text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={form.oddQuality}
+                onChange={(e) => setF('oddQuality', e.target.checked)}
+                className="accent-[#A61C24]"
+              />
+              <span>Odd Quality</span>
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-base font-semibold text-[#A61C24] dark:text-[#F87171] flex items-center gap-2">
+              {isPickerTabLocked(activeTab.key) && <Lock className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />}
+              <span>{activeTab.label} - {activeTab.code}</span>
               {isPickerTabLocked(activeTab.key) && (
-                <span className="text-[11px] font-medium text-[#B45309] dark:text-[#FBBF24] ml-1">
+                <span className="text-xs font-medium text-[#B45309] dark:text-[#FBBF24]">
                   (Locked — Admin only)
                 </span>
               )}
             </h2>
-            <button
-              type="button"
-              disabled={isPickerTabLocked(activeTab.key)}
-              onClick={() => setF(activeTab.key, 0)}
-              className="text-xs text-[#A61C24] dark:text-[#F87171] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
-            >
-              Un-select ({form[activeTab.key] > 0 ? `Selected: ${form[activeTab.key]}` : 'None'})
-            </button>
-          </div>
-          <div className="overflow-auto flex-1">
-            <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-white dark:bg-[#111827] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
-                <tr>
-                  <th className="px-3 py-2 font-medium w-14">Pick</th>
-                  <th className="px-3 py-2 font-medium w-20">Code No.</th>
-                  <th className="px-3 py-2 font-medium">Specification</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                {tabRecords.map((rec) => {
-                  const codeNo = Number(rec.codeNo);
-                  const selected = form[activeTab.key] === codeNo;
-                  const tabLocked = isPickerTabLocked(activeTab.key);
-                  const summary =
-                    activeTab.compType === 'packing'
-                      ? `${rec.quantity} ${rec.uom} · ${rec.type} · ${rec.packageForm}`
-                      : activeTab.compType === 'fabric'
-                        ? `${rec.quality} · CGS ${rec.cgsWidth ?? '—'}cm / ${rec.cgsGsm ?? '—'} GSM · FPS ${rec.fpsWidth ?? '—'}" / ${rec.fpsOzsYd ?? '—'} oz`
-                        : activeTab.compType === 'bag'
-                          ? `${rec.bagType} · ${rec.cgsLengthCms}×${rec.cgsWidth1Cms}cm · ${rec.gmsPerBag}g (${rec.ozsPerBag} oz)`
-                          : activeTab.compType === 'batch_warp' || activeTab.compType === 'batch_weft'
-                            ? `Count ${rec.count} · ${rec.batchName} (${rec.totalPercentage}% / ${rec.totalJuteReqd})`
-                            : activeTab.compType === 'ply'
-                              ? `Count ${rec.count} · Ply ${rec.ply}`
-                              : rec.sliverWeightLbs !== undefined
-                                ? `Count ${rec.count} · Sliver Wt ${rec.sliverWeightLbs} Lbs`
-                                : `Count ${rec.count}${rec.numberOfPly ? ` · ${rec.numberOfPly} Ply` : ''}`;
 
-                  return (
-                    <tr
-                      key={String(rec.id)}
-                      onClick={() => {
-                        if (!tabLocked) setF(activeTab.key, codeNo);
-                      }}
-                      className={`transition-colors ${
-                        tabLocked
-                          ? 'opacity-65 cursor-not-allowed'
-                          : 'cursor-pointer'
-                      } ${
-                        selected
-                          ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20'
-                          : tabLocked ? '' : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
-                      }`}
-                    >
-                      <td className="px-3 py-2">
-                        <input
-                          type="radio"
-                          name={`picker-${activeTab.key}`}
-                          checked={selected}
-                          disabled={tabLocked}
-                          onChange={() => {
+            <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden">
+              <div className="overflow-auto max-h-[300px]">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1]">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold border-b border-r border-[#CBD5E1] dark:border-[#243041] w-20 text-center">
+                        #
+                      </th>
+                      <th className="px-3 py-2.5 font-semibold border-b border-r border-[#CBD5E1] dark:border-[#243041] w-24 text-center">
+                        Code No.
+                      </th>
+                      {pickerColumns.map((col) => (
+                        <th
+                          key={col.header}
+                          className="px-3 py-2.5 font-semibold border-b border-r border-[#CBD5E1] dark:border-[#243041] whitespace-nowrap"
+                        >
+                          {col.header}
+                        </th>
+                      ))}
+                      <th className="px-3 py-2.5 font-semibold border-b border-[#CBD5E1] dark:border-[#243041] w-28 text-center">
+                        <button
+                          type="button"
+                          disabled={isPickerTabLocked(activeTab.key)}
+                          onClick={() => setF(activeTab.key, 0)}
+                          className="text-xs font-semibold text-[#1E293B] dark:text-[#E2E8F0] hover:text-[#A61C24] dark:hover:text-[#F87171] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
+                          title={form[activeTab.key] > 0 ? `Selected: ${form[activeTab.key]} — click to clear` : 'Clear selection'}
+                        >
+                          Un-select
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tabRecords.map((rec, idx) => {
+                      const codeNo = Number(rec.codeNo);
+                      const selected = form[activeTab.key] === codeNo;
+                      const tabLocked = isPickerTabLocked(activeTab.key);
+
+                      return (
+                        <tr
+                          key={String(rec.id)}
+                          onClick={() => {
                             if (!tabLocked) setF(activeTab.key, codeNo);
                           }}
-                          className="accent-[#A61C24] disabled:cursor-not-allowed"
-                          aria-label={`Select code ${codeNo}`}
-                        />
-                      </td>
-                      <td className="px-3 py-2 font-mono font-semibold tabular-nums">{codeNo}</td>
-                      <td className="px-3 py-2">{summary}</td>
-                    </tr>
-                  );
-                })}
-                {tabRecords.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
-                      No active entries in this master.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                          className={`transition-colors border-b border-[#E2E8F0] dark:border-[#1E293B] ${
+                            tabLocked ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
+                          } ${
+                            selected
+                              ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20 font-medium'
+                              : idx % 2 === 0
+                                ? 'bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#EEF2F6] dark:hover:bg-[#1E293B]'
+                                : 'bg-white dark:bg-[#111827] hover:bg-[#EEF2F6] dark:hover:bg-[#1E293B]'
+                          }`}
+                        >
+                          <td className="px-3 py-2 border-r border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums text-[#475569] dark:text-[#94A3B8] text-center">
+                            {idx + 1}/{tabRecords.length}
+                          </td>
+                          <td className="px-3 py-2 border-r border-[#E2E8F0] dark:border-[#1E293B] font-mono font-semibold tabular-nums text-center">
+                            {codeNo}
+                          </td>
+                          {pickerColumns.map((col) => (
+                            <td
+                              key={col.header}
+                              className="px-3 py-2 border-r border-[#E2E8F0] dark:border-[#1E293B] tabular-nums whitespace-nowrap"
+                            >
+                              {col.render(rec)}
+                            </td>
+                          ))}
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="radio"
+                              name={`picker-${activeTab.key}`}
+                              checked={selected}
+                              disabled={tabLocked}
+                              onChange={() => {
+                                if (!tabLocked) setF(activeTab.key, codeNo);
+                              }}
+                              className="accent-[#A61C24] disabled:cursor-not-allowed cursor-pointer"
+                              aria-label={`Select code ${codeNo}`}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {tabRecords.length === 0 && (
+                      <tr>
+                        <td colSpan={pickerColumns.length + 3} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
+                          No active entries in this master.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
+
+          {/* Composition Matched Quality List directly under picker table (matching reference) */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[#A61C24] dark:text-[#F87171]">
+                Composition Matched Quality List
+              </h2>
+              <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] tabular-nums">
+                {matchedQualities.length} match{matchedQualities.length === 1 ? '' : 'es'}
+              </span>
+            </div>
+            <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Code</th>
+                      <th className="px-3 py-2 font-medium">CGS Name</th>
+                      <th className="px-3 py-2 font-medium">HSNC</th>
+                      <th className="px-3 py-2 font-medium">Composition Code Description</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                    {matchedQualities.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="p-4 text-center text-[#334155] dark:text-[#CBD5E1]">
+                          No existing qualities match this exact composition signature.
+                        </td>
+                      </tr>
+                    ) : (
+                      matchedQualities.map((m) => (
+                        <tr key={m.id} className="bg-[#FEF3C7]/40 dark:bg-[#451A03]/20">
+                          <td className="px-3 py-2 font-mono font-semibold tabular-nums">{m.qualityCode}</td>
+                          <td className="px-3 py-2 max-w-[240px] truncate">{m.qualityNameCgs}</td>
+                          <td className="px-3 py-2 font-mono">{m.hsnCode}</td>
+                          <td className="px-3 py-2 font-mono text-[12.5px]">{m.codeDescription}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
 
-      {/* Main 26-Field Quality Form + Matched List */}
+      {/* Main Quality Specification Form + Quality List */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSave}
@@ -859,50 +1081,8 @@ export function QualityCreationView({
           </div>
         </form>
 
-        {/* Right Side: Matched List + Quality List */}
+        {/* Right Side: Quality List */}
         <div className="xl:col-span-7 space-y-5">
-          {/* Composition Matched Quality List */}
-          <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#A61C24] dark:text-[#F87171]">
-                Composition Matched Quality List
-              </h2>
-              <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] tabular-nums">
-                {matchedQualities.length} match{matchedQualities.length === 1 ? '' : 'es'}
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Code</th>
-                    <th className="px-3 py-2 font-medium">CGS Name</th>
-                    <th className="px-3 py-2 font-medium">HSNC</th>
-                    <th className="px-3 py-2 font-medium">Composition Code Description</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                  {matchedQualities.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="p-4 text-center text-[#334155] dark:text-[#CBD5E1]">
-                        No existing qualities match this exact composition signature.
-                      </td>
-                    </tr>
-                  ) : (
-                    matchedQualities.map((m) => (
-                      <tr key={m.id} className="bg-[#FEF3C7]/40 dark:bg-[#451A03]/20">
-                        <td className="px-3 py-2 font-mono font-semibold tabular-nums">{m.qualityCode}</td>
-                        <td className="px-3 py-2 max-w-[200px] truncate">{m.qualityNameCgs}</td>
-                        <td className="px-3 py-2 font-mono">{m.hsnCode}</td>
-                        <td className="px-3 py-2 font-mono text-[12.5px]">{m.codeDescription}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           {/* Quality List */}
           <section className="space-y-3">
             <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Quality List</h2>
