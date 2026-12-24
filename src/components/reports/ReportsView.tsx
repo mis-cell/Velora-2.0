@@ -28,7 +28,7 @@ export function ReportsView({ user }: { user: SafeUser }) {
   const canPrint = can(user, 'reports', 'print');
 
   if (loading) {
-    return <div className="py-12 text-center text-xs text-[#5B6472]">Preparing quality register report...</div>;
+    return <div className="py-12 text-center text-xs text-[#334155]">Preparing quality register report...</div>;
   }
   if (error || !data) {
     return <div className="py-12 text-center text-xs text-[#B91C1C]">{error || 'Unable to generate report.'}</div>;
@@ -38,7 +38,7 @@ export function ReportsView({ user }: { user: SafeUser }) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
             {data.organizationName} · Generated {formatDateTime(data.generatedAt)}
           </p>
           <h1 className="mt-0.5 font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
@@ -69,28 +69,28 @@ export function ReportsView({ user }: { user: SafeUser }) {
 
       {/* Status Summary Strip */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
-          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Approved Qualities</p>
+        <div className="p-4 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg">
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">Approved Qualities</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-[#15803D] dark:text-[#4ADE80] tabular-nums">{data.qualitiesByStatus.Approved}</p>
         </div>
-        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
-          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Pending Approval</p>
+        <div className="p-4 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg">
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">Pending Approval</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-[#B45309] dark:text-[#FBBF24] tabular-nums">{data.qualitiesByStatus.Pending}</p>
         </div>
-        <div className="p-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg">
-          <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">Rejected Qualities</p>
+        <div className="p-4 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg">
+          <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">Rejected Qualities</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-[#B91C1C] dark:text-[#F87171] tabular-nums">{data.qualitiesByStatus.Rejected}</p>
         </div>
       </div>
 
       {/* Complete Quality Specification Register */}
-      <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+      <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041]">
           <h2 className="text-sm font-semibold">Quality Master Register ({data.qualities.length})</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+            <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Code</th>
                 <th className="px-3 py-2.5 font-medium">Product</th>
@@ -102,14 +102,14 @@ export function ReportsView({ user }: { user: SafeUser }) {
                 <th className="px-3 py-2.5 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
               {data.qualities.map((q) => (
                 <tr key={q.id}>
                   <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{q.endProduct}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
                   <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
-                  <td className="px-3 py-2.5 font-mono text-[11px]">{q.codeDescription}</td>
+                  <td className="px-3 py-2.5 font-mono text-[12.5px]">{q.codeDescription}</td>
                   <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.baleWeightKgs, 3)}</td>
                   <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.packsheetWeightKgs, 3)}</td>
                   <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
@@ -121,13 +121,13 @@ export function ReportsView({ user }: { user: SafeUser }) {
       </section>
 
       {/* Composition Inventory Summary */}
-      <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+      <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041]">
           <h2 className="text-sm font-semibold">Composition Master Inventory</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+            <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Prefix</th>
                 <th className="px-4 py-2.5 font-medium">Composition Master</th>
@@ -136,14 +136,14 @@ export function ReportsView({ user }: { user: SafeUser }) {
                 <th className="px-4 py-2.5 font-medium text-right">Inactive</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
               {data.compositionSummary.map((c) => (
                 <tr key={c.type}>
                   <td className="px-4 py-2.5 font-mono font-semibold text-[#A61C24] dark:text-[#E04F58]">{c.code}</td>
                   <td className="px-4 py-2.5">{c.title}</td>
                   <td className="px-4 py-2.5 font-mono tabular-nums text-right">{c.total}</td>
                   <td className="px-4 py-2.5 font-mono tabular-nums text-right text-[#15803D] dark:text-[#4ADE80]">{c.active}</td>
-                  <td className="px-4 py-2.5 font-mono tabular-nums text-right text-[#5B6472] dark:text-[#9AA4B2]">{c.total - c.active}</td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-right text-[#334155] dark:text-[#CBD5E1]">{c.total - c.active}</td>
                 </tr>
               ))}
             </tbody>

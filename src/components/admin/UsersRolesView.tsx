@@ -285,17 +285,17 @@ export function UsersRolesView({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Users & Role-Based Access Control
           </h1>
-          <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
             Manage user accounts, custom roles, 13-action module permissions, and individual user overrides.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1C222B] rounded-md">
+          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md">
             <button
               type="button"
               onClick={() => setTab('users')}
               className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'users' ? 'bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#5B6472] dark:text-[#9AA4B2]'
+                tab === 'users' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
               }`}
             >
               Users ({users.length})
@@ -304,7 +304,7 @@ export function UsersRolesView({
               type="button"
               onClick={() => setTab('roles')}
               className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'roles' ? 'bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#5B6472] dark:text-[#9AA4B2]'
+                tab === 'roles' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
               }`}
             >
               Roles ({roles.length})
@@ -324,12 +324,12 @@ export function UsersRolesView({
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-[#5B6472]">Loading access control records...</div>
+        <div className="py-12 text-center text-xs text-[#334155]">Loading access control records...</div>
       ) : tab === 'users' ? (
-        <div className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+        <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Username</th>
                   <th className="px-4 py-2.5 font-medium">Full Name</th>
@@ -341,16 +341,16 @@ export function UsersRolesView({
                   <th className="px-4 py-2.5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
+                  <tr key={u.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                     <td className="px-4 py-3 font-mono font-semibold whitespace-nowrap">{u.username}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{u.fullName}</td>
-                    <td className="px-4 py-3 text-[#5B6472] dark:text-[#9AA4B2]">{u.email}</td>
+                    <td className="px-4 py-3 text-[#334155] dark:text-[#CBD5E1]">{u.email}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{u.department}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{u.roles.map((r) => r.name).join(', ')}</td>
                     <td className="px-4 py-3"><StatusLabel status={u.status} /></td>
-                    <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap text-[#5B6472] dark:text-[#9AA4B2]">
+                    <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap text-[#334155] dark:text-[#CBD5E1]">
                       {formatDateTime(u.lastLoginAt)}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -359,7 +359,7 @@ export function UsersRolesView({
                           <button
                             type="button"
                             onClick={() => openEditUser(u)}
-                            className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] cursor-pointer"
+                            className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
                             title="Edit user"
                             aria-label={`Edit ${u.username}`}
                           >
@@ -374,7 +374,7 @@ export function UsersRolesView({
                                 setOverrideTarget(u);
                                 setOverrideDraft(JSON.parse(JSON.stringify(u.permissionOverrides || {})));
                               }}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] cursor-pointer"
+                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
                               title="Permission overrides"
                               aria-label={`Overrides for ${u.username}`}
                             >
@@ -386,7 +386,7 @@ export function UsersRolesView({
                                 setResetTarget(u);
                                 setResetPassword('');
                               }}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] cursor-pointer"
+                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
                               title="Reset password"
                               aria-label={`Reset password for ${u.username}`}
                             >
@@ -418,20 +418,20 @@ export function UsersRolesView({
           {roles.map((r) => (
             <div
               key={r.id}
-              className="p-5 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg flex flex-col justify-between gap-4"
+              className="p-5 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg flex flex-col justify-between gap-4"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">{r.name}</h3>
-                  <span className="text-[11px] text-[#5B6472] dark:text-[#9AA4B2]">
+                  <span className="text-[12.5px] text-[#334155] dark:text-[#CBD5E1]">
                     {r.isSystem ? 'System' : 'Custom'}
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-[#5B6472] dark:text-[#9AA4B2] leading-relaxed">
+                <p className="mt-1.5 text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
                   {r.description || 'Custom permission profile.'}
                 </p>
               </div>
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#EEF0F4] dark:border-[#232A35]">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                 {canEdit && (
                   <button type="button" onClick={() => openEditRole(r)} className={btnSecondaryCls}>
                     Configure Matrix
@@ -531,7 +531,7 @@ export function UsersRolesView({
           </div>
           <div>
             <label className={labelCls}>Assigned Roles</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 border border-[#E2E6EC] dark:border-[#2B323D] rounded-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 border border-[#CBD5E1] dark:border-[#243041] rounded-md">
               {roles.map((r) => {
                 const checked = uForm.roleIds.includes(r.id);
                 return (
@@ -579,20 +579,20 @@ export function UsersRolesView({
               <input type="text" value={rDesc} onChange={(e) => setRDesc(e.target.value)} className={inputCls} />
             </div>
           </div>
-          <div className="overflow-x-auto border border-[#E2E6EC] dark:border-[#2B323D] rounded-md">
-            <table className="w-full text-left text-[11px]">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+          <div className="overflow-x-auto border border-[#CBD5E1] dark:border-[#243041] rounded-md">
+            <table className="w-full text-left text-[12.5px]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
-                  <th className="px-3 py-2 font-semibold sticky left-0 bg-[#F8F9FB] dark:bg-[#0D1117]">Module</th>
+                  <th className="px-3 py-2 font-semibold sticky left-0 bg-[#F1F5F9] dark:bg-[#0B1120]">Module</th>
                   {PERMISSION_ACTIONS.map((a) => (
                     <th key={a.key} className="px-2 py-2 font-medium text-center whitespace-nowrap">{a.label}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {APP_MODULES.map((m) => (
                   <tr key={m.key}>
-                    <td className="px-3 py-2 font-medium sticky left-0 bg-white dark:bg-[#161B22] whitespace-nowrap">{m.label}</td>
+                    <td className="px-3 py-2 font-medium sticky left-0 bg-white dark:bg-[#111827] whitespace-nowrap">{m.label}</td>
                     {PERMISSION_ACTIONS.map((a) => (
                       <td key={a.key} className="px-2 py-2 text-center">
                         <input
@@ -625,20 +625,20 @@ export function UsersRolesView({
         size="xl"
       >
         <div className="space-y-4">
-          <div className="overflow-x-auto border border-[#E2E6EC] dark:border-[#2B323D] rounded-md">
-            <table className="w-full text-left text-[11px]">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+          <div className="overflow-x-auto border border-[#CBD5E1] dark:border-[#243041] rounded-md">
+            <table className="w-full text-left text-[12.5px]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
-                  <th className="px-3 py-2 font-semibold sticky left-0 bg-[#F8F9FB] dark:bg-[#0D1117]">Module</th>
+                  <th className="px-3 py-2 font-semibold sticky left-0 bg-[#F1F5F9] dark:bg-[#0B1120]">Module</th>
                   {PERMISSION_ACTIONS.map((a) => (
                     <th key={a.key} className="px-2 py-2 font-medium text-center whitespace-nowrap">{a.label}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {APP_MODULES.map((m) => (
                   <tr key={m.key}>
-                    <td className="px-3 py-2 font-medium sticky left-0 bg-white dark:bg-[#161B22] whitespace-nowrap">{m.label}</td>
+                    <td className="px-3 py-2 font-medium sticky left-0 bg-white dark:bg-[#111827] whitespace-nowrap">{m.label}</td>
                     {PERMISSION_ACTIONS.map((a) => {
                       const state: OverrideState = overrideDraft[m.key]?.[a.key] || 'inherit';
                       return (
@@ -651,7 +651,7 @@ export function UsersRolesView({
                                 ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#4ADE80]'
                                 : state === 'deny'
                                   ? 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-[#450A0A]/60 dark:text-[#F87171]'
-                                  : 'bg-[#F3F4F6] text-[#8A94A3] dark:bg-[#222832]'
+                                  : 'bg-[#F3F4F6] text-[#64748B] dark:bg-[#222832]'
                             }`}
                             title={state}
                           >

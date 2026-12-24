@@ -229,8 +229,8 @@ export default function App() {
 
   if (bootLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] dark:bg-[#0D1117]">
-        <div className="text-sm text-[#5B6472] dark:text-[#9AA4B2]">Loading Velora 2.0...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[#F1F5F9] dark:bg-[#0B1120]">
+        <div className="text-sm text-[#334155] dark:text-[#CBD5E1]">Loading Velora 2.0...</div>
       </div>
     );
   }

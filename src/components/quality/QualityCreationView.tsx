@@ -289,7 +289,7 @@ export function QualityCreationView({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Quality Creation / Updation
           </h1>
-          <p className="mt-1 font-mono text-xs text-[#5B6472] dark:text-[#9AA4B2] break-all">
+          <p className="mt-1 font-mono text-xs text-[#334155] dark:text-[#CBD5E1] break-all">
             {codePreview}
           </p>
         </div>
@@ -309,7 +309,7 @@ export function QualityCreationView({
               ))}
             </select>
           </div>
-          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#D6DBE3] dark:border-[#2B323D] bg-white dark:bg-[#161B22] text-xs font-medium cursor-pointer whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#CBD5E1] dark:border-[#243041] bg-white dark:bg-[#111827] text-xs font-medium cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
               checked={form.oddQuality}
@@ -324,7 +324,7 @@ export function QualityCreationView({
       {/* Composition Picker Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left vertical tabs */}
-        <div className="lg:col-span-3 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-2 space-y-0.5 max-h-[380px] overflow-y-auto">
+        <div className="lg:col-span-3 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-2 space-y-0.5 max-h-[380px] overflow-y-auto">
           {PICKER_TABS.map((tab) => {
             const active = activeTab.key === tab.key;
             const selectedCode = form[tab.key];
@@ -340,7 +340,7 @@ export function QualityCreationView({
                 }`}
               >
                 <span className="truncate">{tab.label}</span>
-                <span className={`font-mono text-[11px] shrink-0 ${active ? 'text-white/90' : selectedCode > 0 ? 'text-[#A61C24] dark:text-[#E04F58] font-semibold' : 'text-[#9CA3AF]'}`}>
+                <span className={`font-mono text-[12.5px] shrink-0 ${active ? 'text-white/90' : selectedCode > 0 ? 'text-[#A61C24] dark:text-[#E04F58] font-semibold' : 'text-[#9CA3AF]'}`}>
                   {selectedCode > 0 ? `${tab.code}${selectedCode}` : tab.code}
                 </span>
               </button>
@@ -349,8 +349,8 @@ export function QualityCreationView({
         </div>
 
         {/* Right selector table */}
-        <div className="lg:col-span-9 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden flex flex-col max-h-[380px]">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E2E6EC] dark:border-[#2B323D] bg-[#F8F9FB] dark:bg-[#0D1117]">
+        <div className="lg:col-span-9 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden flex flex-col max-h-[380px]">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#CBD5E1] dark:border-[#243041] bg-[#F1F5F9] dark:bg-[#0B1120]">
             <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
               {activeTab.label} — {activeTab.code}
             </h2>
@@ -364,14 +364,14 @@ export function QualityCreationView({
           </div>
           <div className="overflow-auto flex-1">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-white dark:bg-[#161B22] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="sticky top-0 bg-white dark:bg-[#111827] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-3 py-2 font-medium w-14">Pick</th>
                   <th className="px-3 py-2 font-medium w-20">Code No.</th>
                   <th className="px-3 py-2 font-medium">Specification</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {tabRecords.map((rec) => {
                   const codeNo = Number(rec.codeNo);
                   const selected = form[activeTab.key] === codeNo;
@@ -397,7 +397,7 @@ export function QualityCreationView({
                       className={`cursor-pointer transition-colors ${
                         selected
                           ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20'
-                          : 'hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]'
+                          : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                       }`}
                     >
                       <td className="px-3 py-2">
@@ -417,7 +417,7 @@ export function QualityCreationView({
                 })}
                 {tabRecords.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="p-6 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                    <td colSpan={3} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
                       No active entries in this master.
                     </td>
                   </tr>
@@ -432,9 +432,9 @@ export function QualityCreationView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSave}
-          className="xl:col-span-5 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-5 space-y-3"
+          className="xl:col-span-5 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-5 space-y-3"
         >
-          <div className="flex items-center justify-between border-b border-[#EEF0F4] dark:border-[#232A35] pb-3 mb-2">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1E293B] pb-3 mb-2">
             <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
               {editingId ? `Editing Quality ${form.qualityCode}` : 'Quality Specification Details'}
             </h2>
@@ -475,7 +475,7 @@ export function QualityCreationView({
             <input type="text" value={form.qualityNameFps} onChange={(e) => setF('qualityNameFps', e.target.value)} placeholder="Defaults to CGS name if left blank" className={inputCls} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#EEF0F4] dark:border-[#232A35]">
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
             <div>
               <label className={labelCls}>Bale Weight (kgs)</label>
               <input type="number" step="any" value={form.baleWeightKgs} onChange={(e) => setF('baleWeightKgs', e.target.value)} className={inputCls} />
@@ -558,7 +558,7 @@ export function QualityCreationView({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EEF0F4] dark:border-[#232A35]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] dark:border-[#1E293B]">
             <button type="button" onClick={handleRefresh} className={btnSecondaryCls}>
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh</span>
@@ -574,18 +574,18 @@ export function QualityCreationView({
         {/* Right Side: Matched List + Quality List */}
         <div className="xl:col-span-7 space-y-5">
           {/* Composition Matched Quality List */}
-          <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D] flex items-center justify-between">
+          <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041] flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#A61C24] dark:text-[#F87171]">
                 Composition Matched Quality List
               </h2>
-              <span className="font-mono text-xs text-[#5B6472] dark:text-[#9AA4B2] tabular-nums">
+              <span className="font-mono text-xs text-[#334155] dark:text-[#CBD5E1] tabular-nums">
                 {matchedQualities.length} match{matchedQualities.length === 1 ? '' : 'es'}
               </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+                <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                   <tr>
                     <th className="px-3 py-2 font-medium">Code</th>
                     <th className="px-3 py-2 font-medium">CGS Name</th>
@@ -593,10 +593,10 @@ export function QualityCreationView({
                     <th className="px-3 py-2 font-medium">Composition Code Description</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+                <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                   {matchedQualities.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="p-4 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                      <td colSpan={4} className="p-4 text-center text-[#334155] dark:text-[#CBD5E1]">
                         No existing qualities match this exact composition signature.
                       </td>
                     </tr>
@@ -606,7 +606,7 @@ export function QualityCreationView({
                         <td className="px-3 py-2 font-mono font-semibold tabular-nums">{m.qualityCode}</td>
                         <td className="px-3 py-2 max-w-[200px] truncate">{m.qualityNameCgs}</td>
                         <td className="px-3 py-2 font-mono">{m.hsnCode}</td>
-                        <td className="px-3 py-2 font-mono text-[11px]">{m.codeDescription}</td>
+                        <td className="px-3 py-2 font-mono text-[12.5px]">{m.codeDescription}</td>
                       </tr>
                     ))
                   )}
@@ -616,11 +616,11 @@ export function QualityCreationView({
           </section>
 
           {/* Quality List */}
-          <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E2E6EC] dark:border-[#2B323D] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Quality List</h2>
               <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-[#8A94A3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search By Quality Code/Name/Group"
@@ -632,7 +632,7 @@ export function QualityCreationView({
             </div>
             <div className="overflow-x-auto max-h-[560px]">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+                <thead className="sticky top-0 bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                   <tr>
                     <th className="px-3 py-2 font-medium">Old</th>
                     <th className="px-3 py-2 font-medium">New</th>
@@ -643,10 +643,10 @@ export function QualityCreationView({
                     <th className="px-3 py-2 font-medium text-right">Edit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+                <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                   {qualityList.map((q) => (
-                    <tr key={q.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
-                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#5B6472] dark:text-[#9AA4B2]">{q.oldQualityCode || '—'}</td>
+                    <tr key={q.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">{q.oldQualityCode || '—'}</td>
                       <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
                       <td className="px-3 py-2.5 max-w-[200px] truncate" title={q.qualityNameCgs}>{q.qualityNameCgs}</td>
@@ -658,7 +658,7 @@ export function QualityCreationView({
                             <button
                               type="button"
                               onClick={() => handleEditQuality(q)}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
+                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
                               aria-label={`Edit quality ${q.qualityCode}`}
                             >
                               <Edit3 className="w-3.5 h-3.5" />

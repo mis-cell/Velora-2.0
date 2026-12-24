@@ -55,7 +55,7 @@ export function SessionsView({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Active User Sessions
           </h1>
-          <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
             Strict single active session per user · Backend-enforced {timeoutMinutes}-minute inactivity timeout.
           </p>
         </div>
@@ -66,14 +66,14 @@ export function SessionsView({
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-[#5B6472]">Loading active sessions...</div>
+        <div className="py-12 text-center text-xs text-[#334155]">Loading active sessions...</div>
       ) : sessions.length === 0 ? (
         <EmptyState title="No active sessions" description="Authenticated user sessions appear here while active." />
       ) : (
-        <div className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+        <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">User</th>
                   <th className="px-4 py-2.5 font-medium">IP Address</th>
@@ -84,17 +84,17 @@ export function SessionsView({
                   {canManage && <th className="px-4 py-2.5 font-medium text-right">Control</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {sessions.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
+                  <tr key={s.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="font-mono font-semibold">{s.username}</span>
-                      <span className="text-[#5B6472] dark:text-[#9AA4B2] ml-2">
+                      <span className="text-[#334155] dark:text-[#CBD5E1] ml-2">
                         {s.fullName}{s.isCurrent ? ' (Current)' : ''}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono whitespace-nowrap">{s.ipAddress}</td>
-                    <td className="px-4 py-3 max-w-xs truncate text-[#5B6472] dark:text-[#9AA4B2]" title={s.userAgent}>{s.userAgent}</td>
+                    <td className="px-4 py-3 max-w-xs truncate text-[#334155] dark:text-[#CBD5E1]" title={s.userAgent}>{s.userAgent}</td>
                     <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">{formatDateTime(s.createdAt)}</td>
                     <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">{formatDateTime(s.lastActivityAt)}</td>
                     <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">{formatDateTime(s.expiresAt)}</td>

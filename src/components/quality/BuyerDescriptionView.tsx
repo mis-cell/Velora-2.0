@@ -101,14 +101,14 @@ export function BuyerDescriptionView({
         <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
           Quality Buyer Description
         </h1>
-        <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+        <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
           Maintain buyer-facing descriptions, group descriptions, bale weights, and packsheet weights.
         </p>
       </div>
 
       {/* Search bar */}
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-[#8A94A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           placeholder="Type Quality Code or Name"
@@ -119,10 +119,10 @@ export function BuyerDescriptionView({
       </div>
 
       {/* Master List */}
-      <div className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
         <div className="overflow-x-auto max-h-[380px]">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+            <thead className="sticky top-0 bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
               <tr>
                 <th className="px-3 py-2.5 font-medium">#</th>
                 <th className="px-3 py-2.5 font-medium">Code</th>
@@ -135,12 +135,12 @@ export function BuyerDescriptionView({
                 <th className="px-3 py-2.5 font-medium text-right">Pack Sheet Wt. (kgs)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
               {loading ? (
                 <SkeletonRows rows={5} cols={9} />
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="p-8 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                  <td colSpan={9} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
                     No qualities match your search.
                   </td>
                 </tr>
@@ -154,10 +154,10 @@ export function BuyerDescriptionView({
                       className={`cursor-pointer transition-colors ${
                         isSel
                           ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20'
-                          : 'hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]'
+                          : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                       }`}
                     >
-                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#5B6472] dark:text-[#9AA4B2]">{idx + 1}</td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">{idx + 1}</td>
                       <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{r.qualityCode}</td>
                       <td className="px-3 py-2.5 max-w-[200px] truncate" title={r.qualityNameCgs}>{r.qualityNameCgs}</td>
                       <td className="px-3 py-2.5 max-w-[200px] truncate" title={r.qualityNameFps}>{r.qualityNameFps}</td>
@@ -177,27 +177,27 @@ export function BuyerDescriptionView({
 
       {/* Selected Quality Editor Panel */}
       {selected && (
-        <section className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-5 space-y-4">
-          <div className="pb-3 border-b border-[#EEF0F4] dark:border-[#232A35]">
+        <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-5 space-y-4">
+          <div className="pb-3 border-b border-[#E2E8F0] dark:border-[#1E293B]">
             <p className="text-xs font-semibold text-[#A61C24] dark:text-[#F87171]">Selected Quality</p>
             <p className="mt-1 text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
               {selected.endProduct}: {selected.qualityNameCgs} || {selected.qualityNameFps}
             </p>
           </div>
 
-          <div className="border border-[#E2E6EC] dark:border-[#2B323D] rounded-md overflow-hidden">
+          <div className="border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-4 py-2 font-medium w-14">#</th>
                   <th className="px-4 py-2 font-medium">Buyer Description</th>
                   {canDelete && <th className="px-4 py-2 font-medium text-right w-20">Remove</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {selected.buyerDescriptions.length === 0 ? (
                   <tr>
-                    <td colSpan={canDelete ? 3 : 2} className="px-4 py-4 text-center text-[#8A94A3]">
+                    <td colSpan={canDelete ? 3 : 2} className="px-4 py-4 text-center text-[#64748B]">
                       No buyer descriptions added yet for this quality.
                     </td>
                   </tr>

@@ -45,17 +45,17 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Audit & Login History
           </h1>
-          <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
             Tamper-resistant record of authentication events, duplicate login attempts, RBAC changes, and master data operations.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1C222B] rounded-md">
+          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md">
             <button
               type="button"
               onClick={() => setTab('audit')}
               className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'audit' ? 'bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#5B6472] dark:text-[#9AA4B2]'
+                tab === 'audit' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
               }`}
             >
               Audit Trail
@@ -64,7 +64,7 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
               type="button"
               onClick={() => setTab('login')}
               className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'login' ? 'bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#5B6472] dark:text-[#9AA4B2]'
+                tab === 'login' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
               }`}
             >
               Login History
@@ -82,7 +82,7 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
       {tab === 'audit' ? (
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-[#8A94A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="Search user, action, ref, or details..."
@@ -112,11 +112,11 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
         </select>
       )}
 
-      <div className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           {tab === 'audit' ? (
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Timestamp</th>
                   <th className="px-4 py-2.5 font-medium">User</th>
@@ -127,21 +127,21 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
                   <th className="px-4 py-2.5 font-medium">IP</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {loading ? (
-                  <tr><td colSpan={7} className="p-8 text-center text-[#5B6472]">Loading audit trail...</td></tr>
+                  <tr><td colSpan={7} className="p-8 text-center text-[#334155]">Loading audit trail...</td></tr>
                 ) : auditLogs.length === 0 ? (
-                  <tr><td colSpan={7} className="p-8 text-center text-[#5B6472]">No audit events match your filter.</td></tr>
+                  <tr><td colSpan={7} className="p-8 text-center text-[#334155]">No audit events match your filter.</td></tr>
                 ) : (
                   auditLogs.map((l) => (
-                    <tr key={l.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
+                    <tr key={l.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                       <td className="px-4 py-2.5 font-mono tabular-nums whitespace-nowrap">{formatDateTime(l.timestamp)}</td>
                       <td className="px-4 py-2.5 font-mono font-medium whitespace-nowrap">{l.username}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">{l.module}</td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap">{l.action}</td>
+                      <td className="px-4 py-2.5 font-mono text-[12.5px] whitespace-nowrap">{l.action}</td>
                       <td className="px-4 py-2.5 font-mono whitespace-nowrap">{l.recordRef}</td>
                       <td className="px-4 py-2.5 max-w-md">{l.details}</td>
-                      <td className="px-4 py-2.5 font-mono whitespace-nowrap text-[#5B6472] dark:text-[#9AA4B2]">{l.ipAddress}</td>
+                      <td className="px-4 py-2.5 font-mono whitespace-nowrap text-[#334155] dark:text-[#CBD5E1]">{l.ipAddress}</td>
                     </tr>
                   ))
                 )}
@@ -149,7 +149,7 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
             </table>
           ) : (
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Timestamp</th>
                   <th className="px-4 py-2.5 font-medium">Username</th>
@@ -158,19 +158,19 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
                   <th className="px-4 py-2.5 font-medium">IP Address</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {loading ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-[#5B6472]">Loading login history...</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-[#334155]">Loading login history...</td></tr>
                 ) : loginHistory.length === 0 ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-[#5B6472]">No authentication events recorded.</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-[#334155]">No authentication events recorded.</td></tr>
                 ) : (
                   loginHistory.map((h) => (
-                    <tr key={h.id} className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]">
+                    <tr key={h.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                       <td className="px-4 py-2.5 font-mono tabular-nums whitespace-nowrap">{formatDateTime(h.timestamp)}</td>
                       <td className="px-4 py-2.5 font-mono font-medium whitespace-nowrap">{h.username}</td>
                       <td className="px-4 py-2.5"><StatusLabel status={h.outcome} /></td>
                       <td className="px-4 py-2.5">{h.reason}</td>
-                      <td className="px-4 py-2.5 font-mono whitespace-nowrap text-[#5B6472] dark:text-[#9AA4B2]">{h.ipAddress}</td>
+                      <td className="px-4 py-2.5 font-mono whitespace-nowrap text-[#334155] dark:text-[#CBD5E1]">{h.ipAddress}</td>
                     </tr>
                   ))
                 )}

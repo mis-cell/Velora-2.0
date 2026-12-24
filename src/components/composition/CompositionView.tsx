@@ -80,47 +80,60 @@ export function CompositionView({
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">Composition</h1>
-          <p className="mt-1 text-sm text-[#5B6472] dark:text-[#9AA4B2]">
+          <h1 className="font-display text-[26px] sm:text-[28px] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+            Composition Masters
+          </h1>
+          <p className="mt-1 text-sm text-[#334155] dark:text-[#CBD5E1]">
             All 12 master libraries powering Velora 2.0 composite product code generation.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {(summaryLoading ? COMPOSITION_META.map((m) => ({ ...m, total: 0, active: 0 })) : summary).map((item) => (
-            <button
-              key={item.type}
-              type="button"
-              onClick={() => onSelectType(item.type)}
-              className="group text-left p-5 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] hover:border-[#A61C24] dark:hover:border-[#E04F58] rounded-lg transition-colors flex flex-col justify-between min-h-[144px] cursor-pointer"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] group-hover:text-[#A61C24] dark:group-hover:text-[#F87171] transition-colors">
-                    {item.title}
-                  </span>
-                  <ArrowUpRight className="w-4 h-4 shrink-0 text-[#9CA3AF] group-hover:text-[#A61C24] dark:group-hover:text-[#F87171] transition-colors" />
+          {(summaryLoading ? COMPOSITION_META.map((m) => ({ ...m, total: 0, active: 0 })) : summary).map((item) => {
+            const pct = item.total > 0 ? Math.round((item.active / item.total) * 100) : 0;
+            return (
+              <button
+                key={item.type}
+                type="button"
+                onClick={() => onSelectType(item.type)}
+                className="group text-left p-5 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] hover:border-[#A61C24] dark:hover:border-[#F87171] rounded-lg transition-colors flex flex-col justify-between min-h-[154px] cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[15px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] group-hover:text-[#991B1B] dark:group-hover:text-[#FCA5A5] transition-colors leading-snug">
+                      {item.title}
+                    </span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0 text-[#64748B] group-hover:text-[#991B1B] dark:group-hover:text-[#FCA5A5] transition-colors" />
+                  </div>
+                  <p className="mt-1.5 font-mono text-[12.5px] font-semibold text-[#991B1B] dark:text-[#FCA5A5]">
+                    Code: {item.code}
+                  </p>
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-[#5B6472] dark:text-[#9AA4B2]">
-                  Segment code: {item.code}
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-[#EEF0F4] dark:border-[#232A35] space-y-1 text-xs tabular-nums">
-                {summaryLoading ? (
-                  <div className="h-4 w-32 bg-[#E5E7EB] dark:bg-[#232A35] rounded animate-pulse" />
-                ) : (
-                  <>
-                    <p className="text-[#374151] dark:text-[#CBD5E1]">
-                      Total <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">{item.total}</span> Currently Available
-                    </p>
-                    <p className="text-[#5B6472] dark:text-[#9AA4B2]">
-                      <span className="font-mono font-semibold text-[#A61C24] dark:text-[#E04F58]">{item.active}</span> Out of them are active
-                    </p>
-                  </>
-                )}
-              </div>
-            </button>
-          ))}
+                <div className="mt-4 pt-3.5 border-t border-[#E2E8F0] dark:border-[#1E293B] tabular-nums">
+                  {summaryLoading ? (
+                    <div className="h-5 w-32 bg-[#E2E8F0] dark:bg-[#1E293B] rounded animate-pulse" />
+                  ) : (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-mono text-2xl font-bold text-[#15803D] dark:text-[#4ADE80]">
+                          {item.active}
+                        </span>
+                        <span className="text-[13px] font-medium text-[#334155] dark:text-[#CBD5E1]">
+                          active of <strong className="font-mono text-[#0F172A] dark:text-[#F8FAFC]">{item.total}</strong> total
+                        </span>
+                      </div>
+                      <div className="mt-2.5 h-1.5 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#15803D] dark:bg-[#4ADE80]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -393,7 +406,7 @@ function CompositionDetailManager({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6472] dark:text-[#9AA4B2] hover:text-[#A61C24] dark:hover:text-[#F87171] mb-1.5 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#334155] dark:text-[#CBD5E1] hover:text-[#A61C24] dark:hover:text-[#F87171] mb-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>All Composition Masters</span>
@@ -401,7 +414,7 @@ function CompositionDetailManager({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             {meta.title}
           </h1>
-          <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2] tabular-nums">
+          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1] tabular-nums">
             Code prefix: <span className="font-mono font-semibold text-[#A61C24] dark:text-[#E04F58]">{meta.code}</span> · {activeCount} active of {total} total
           </p>
         </div>
@@ -419,14 +432,14 @@ function CompositionDetailManager({
       {(canCreate || (canEdit && editingId)) && (
         <form
           onSubmit={handleSave}
-          className="p-5 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg space-y-4"
+          className="p-5 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-[#EEF0F4] dark:border-[#232A35] pb-3">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1E293B] pb-3">
             <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
               {editingId ? `Edit Code No. ${editingCode}` : `Add New Entry (Next Code: ${nextCode})`}
             </h2>
             {editingId && (
-              <button type="button" onClick={resetForm} className="text-xs text-[#5B6472] hover:underline cursor-pointer">
+              <button type="button" onClick={resetForm} className="text-xs text-[#334155] hover:underline cursor-pointer">
                 Cancel edit
               </button>
             )}
@@ -535,7 +548,7 @@ function CompositionDetailManager({
                   <input type="number" value={form.noOfThreads ?? ''} onChange={(e) => setField('noOfThreads', e.target.value)} className={inputCls} />
                 </div>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-[#EEF0F4] dark:border-[#232A35]">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                 <div>
                   <h3 className="text-xs font-semibold text-[#A61C24] dark:text-[#E04F58] mb-3">CGS</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -583,7 +596,7 @@ function CompositionDetailManager({
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#EEF0F4] dark:border-[#232A35]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                 <div>
                   <label className={labelCls}>Weight (in OZ)</label>
                   <input type="number" step="any" value={form.weightOz ?? ''} onChange={(e) => setField('weightOz', e.target.value)} className={inputCls} />
@@ -626,7 +639,7 @@ function CompositionDetailManager({
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-[#EEF0F4] dark:border-[#232A35]">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                 <div>
                   <h3 className="text-xs font-semibold text-[#A61C24] dark:text-[#E04F58] mb-3">CGS</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -694,8 +707,8 @@ function CompositionDetailManager({
                 </div>
               </div>
 
-              <div className="border border-[#E2E6EC] dark:border-[#2B323D] rounded-md overflow-hidden">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 bg-[#F8F9FB] dark:bg-[#0D1117] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <div className="border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041]">
                   <input
                     type="text"
                     placeholder="Batch fiber grade (e.g. Daisee TD4)"
@@ -728,7 +741,7 @@ function CompositionDetailManager({
                   <table className="w-full text-xs">
                     <tbody>
                       {batchItems.map((it, idx) => (
-                        <tr key={idx} className="border-b border-[#EEF0F4] dark:border-[#232A35]">
+                        <tr key={idx} className="border-b border-[#E2E8F0] dark:border-[#1E293B]">
                           <td className="px-4 py-2">{it.batch}</td>
                           <td className="px-4 py-2 font-mono tabular-nums text-right">{it.percentage}%</td>
                           <td className="px-4 py-2 font-mono tabular-nums text-right">{it.juteReqd.toFixed(2)}</td>
@@ -772,7 +785,7 @@ function CompositionDetailManager({
       {/* Search & Status Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative w-full sm:max-w-xs">
-          <Search className="w-4 h-4 text-[#8A94A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             placeholder={`Search ${meta.shortTitle}...`}
@@ -781,7 +794,7 @@ function CompositionDetailManager({
             className={`${inputCls} pl-9`}
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1C222B] rounded-md self-start">
+        <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md self-start">
           {(['all', 'active', 'inactive'] as const).map((st) => (
             <button
               key={st}
@@ -789,8 +802,8 @@ function CompositionDetailManager({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1 text-xs font-medium rounded transition-colors capitalize cursor-pointer ${
                 statusFilter === st
-                  ? 'bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#5B6472] dark:text-[#9AA4B2] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
+                  ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
+                  : 'text-[#334155] dark:text-[#CBD5E1] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
               }`}
             >
               {st}
@@ -800,10 +813,10 @@ function CompositionDetailManager({
       </div>
 
       {/* Data Table */}
-      <div className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8F9FB] dark:bg-[#0D1117] text-[#5B6472] dark:text-[#9AA4B2] border-b border-[#E2E6EC] dark:border-[#2B323D]">
+            <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
               <tr>
                 <th className="px-3 py-2.5 font-medium whitespace-nowrap">#</th>
                 <th className="px-3 py-2.5 font-medium whitespace-nowrap">Code No.</th>
@@ -867,12 +880,12 @@ function CompositionDetailManager({
                 <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
               {loading ? (
                 <SkeletonRows rows={6} cols={8} />
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="p-8 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                  <td colSpan={12} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
                     No composition records match your current filter.
                   </td>
                 </tr>
@@ -883,8 +896,8 @@ function CompositionDetailManager({
                   const isActive = Boolean(row.isActive);
                   return (
                     <React.Fragment key={id}>
-                      <tr className="hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B] transition-colors">
-                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#5B6472] dark:text-[#9AA4B2]">
+                      <tr className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors">
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">
                           {idx + 1}/{records.length}
                         </td>
                         <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{codeNo}</td>
@@ -939,7 +952,7 @@ function CompositionDetailManager({
                                 {(row.items as BatchLineItem[]).map((it, i) => (
                                   <div key={i}>{it.batch}</div>
                                 ))}
-                                <div className="font-semibold text-[#5B6472] dark:text-[#9AA4B2] pt-0.5">Total</div>
+                                <div className="font-semibold text-[#334155] dark:text-[#CBD5E1] pt-0.5">Total</div>
                               </div>
                             </td>
                             <td className="px-3 py-2.5 font-mono tabular-nums text-right">
@@ -984,7 +997,7 @@ function CompositionDetailManager({
                                 <button
                                   type="button"
                                   onClick={() => handleEditRow(row)}
-                                  className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
+                                  className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
                                   title="Edit"
                                   aria-label={`Edit code ${codeNo}`}
                                 >
@@ -993,7 +1006,7 @@ function CompositionDetailManager({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleActive(id)}
-                                  className={`p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#2B323D] cursor-pointer ${isActive ? 'text-[#15803D] dark:text-[#4ADE80]' : 'text-[#8A94A3]'}`}
+                                  className={`p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer ${isActive ? 'text-[#15803D] dark:text-[#4ADE80]' : 'text-[#64748B]'}`}
                                   title={isActive ? 'Deactivate' : 'Activate'}
                                   aria-label={isActive ? `Deactivate code ${codeNo}` : `Activate code ${codeNo}`}
                                 >

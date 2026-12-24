@@ -122,7 +122,7 @@ export function QualityApprovalView({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Quality Approval
           </h1>
-          <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+          <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
             Inspect all linked composition masters before approving or rejecting a quality specification.
           </p>
         </div>
@@ -139,7 +139,7 @@ export function QualityApprovalView({
               />
               <span>
                 {st}{' '}
-                <span className="font-mono text-[#5B6472] dark:text-[#9AA4B2] tabular-nums">({counts[st]})</span>
+                <span className="font-mono text-[#334155] dark:text-[#CBD5E1] tabular-nums">({counts[st]})</span>
               </span>
             </label>
           ))}
@@ -148,13 +148,13 @@ export function QualityApprovalView({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left Queue */}
-        <section className="xl:col-span-4 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg overflow-hidden no-print">
-          <div className="px-4 py-2.5 bg-[#F8F9FB] dark:bg-[#0D1117] border-b border-[#E2E6EC] dark:border-[#2B323D] text-xs font-semibold">
+        <section className="xl:col-span-4 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden no-print">
+          <div className="px-4 py-2.5 bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041] text-xs font-semibold">
             {statusFilter} Queue ({list.length})
           </div>
           <div className="overflow-x-auto max-h-[680px]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E2E6EC] dark:border-[#2B323D] text-[#5B6472] dark:text-[#9AA4B2]">
+              <thead className="border-b border-[#CBD5E1] dark:border-[#243041] text-[#334155] dark:text-[#CBD5E1]">
                 <tr>
                   <th className="px-3 py-2 font-medium">#</th>
                   <th className="px-3 py-2 font-medium">Code</th>
@@ -162,14 +162,14 @@ export function QualityApprovalView({
                   <th className="px-3 py-2 font-medium">Name</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0F4] dark:divide-[#232A35]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {loadingList ? (
                   <tr>
-                    <td colSpan={4} className="p-6 text-center text-[#5B6472]">Loading queue...</td>
+                    <td colSpan={4} className="p-6 text-center text-[#334155]">Loading queue...</td>
                   </tr>
                 ) : list.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="p-6 text-center text-[#5B6472] dark:text-[#9AA4B2]">
+                    <td colSpan={4} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
                       No {statusFilter.toLowerCase()} qualities found.
                     </td>
                   </tr>
@@ -183,7 +183,7 @@ export function QualityApprovalView({
                         className={`cursor-pointer transition-colors ${
                           selected
                             ? 'bg-[#A61C24] text-white'
-                            : 'hover:bg-[#F8F9FB] dark:hover:bg-[#1C222B]'
+                            : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                         }`}
                       >
                         <td className="px-3 py-3 font-mono tabular-nums whitespace-nowrap">{idx + 1}/{list.length}</td>
@@ -200,9 +200,9 @@ export function QualityApprovalView({
         </section>
 
         {/* Right Detail Panel */}
-        <section className="xl:col-span-8 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-5 space-y-5">
+        <section className="xl:col-span-8 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-5 space-y-5">
           {loadingDetail ? (
-            <div className="py-16 text-center text-xs text-[#5B6472]">Loading quality specification...</div>
+            <div className="py-16 text-center text-xs text-[#334155]">Loading quality specification...</div>
           ) : !q || !c ? (
             <EmptyState
               title="No quality selected"
@@ -210,7 +210,7 @@ export function QualityApprovalView({
             />
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#CBD5E1] dark:border-[#243041]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-lg font-bold text-[#111827] dark:text-[#F1F5F9]">
@@ -218,7 +218,7 @@ export function QualityApprovalView({
                     </span>
                     <StatusLabel status={q.status} />
                   </div>
-                  <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+                  <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
                     End Product: <strong className="text-[#111827] dark:text-[#F1F5F9]">{q.endProduct}</strong> · HSN Code: <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">{q.hsnCode}</span>
                   </p>
                 </div>
@@ -233,49 +233,49 @@ export function QualityApprovalView({
               {/* Specification Header */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
                 <div className="md:col-span-2">
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Quality Name In CGS: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Quality Name In CGS: </span>
                   <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">{q.qualityNameCgs}</span>
                 </div>
                 <div className="md:col-span-2">
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Quality Name In FPS: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Quality Name In FPS: </span>
                   <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">{q.qualityNameFps}</span>
                 </div>
                 <div className="md:col-span-2">
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Code Description: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Code Description: </span>
                   <span className="font-mono font-semibold text-[#A61C24] dark:text-[#E04F58] break-all">{q.codeDescription}</span>
                 </div>
                 <div className="md:col-span-2">
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Group Description: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Group Description: </span>
                   <span className="font-semibold">{q.groupDescription}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Bale Weight (kgs): </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Bale Weight (kgs): </span>
                   <span className="font-mono tabular-nums">{formatNum(q.baleWeightKgs, 3)}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Packsheet Weight (kgs): </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Packsheet Weight (kgs): </span>
                   <span className="font-mono tabular-nums">{formatNum(q.packsheetWeightKgs, 3)}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Standard Moisture: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Standard Moisture: </span>
                   <span className="font-mono tabular-nums">{formatNum(q.standardMoisture)}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">No. of Chatak / Rate: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">No. of Chatak / Rate: </span>
                   <span className="font-mono tabular-nums">{formatNum(q.noOfChatak)} / {formatNum(q.chatakConversionRate)}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Twist/inch (TPI): </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Twist/inch (TPI): </span>
                   <span className="font-mono tabular-nums">{formatNum(q.twistPerInch)}</span>
                 </div>
                 <div>
-                  <span className="text-[#5B6472] dark:text-[#9AA4B2]">Target efficiency / RPM: </span>
+                  <span className="text-[#334155] dark:text-[#CBD5E1]">Target efficiency / RPM: </span>
                   <span className="font-mono tabular-nums">{formatNum(q.targetEfficiency)} / {formatNum(q.deliverySpeedRpm)}</span>
                 </div>
               </div>
 
               {/* Linked Composition Sub-tables */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#E2E6EC] dark:border-[#2B323D]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#CBD5E1] dark:border-[#243041]">
                 <SubTable
                   title="Unique Count Number (Warp) - WAS"
                   headers={['Code No.', 'Warp Count']}
@@ -362,9 +362,9 @@ export function QualityApprovalView({
               />
 
               {/* Approval Decision Area */}
-              <div className="pt-4 border-t border-[#E2E6EC] dark:border-[#2B323D] space-y-3 no-print">
+              <div className="pt-4 border-t border-[#CBD5E1] dark:border-[#243041] space-y-3 no-print">
                 {q.approvedBy && q.status !== 'Pending' && (
-                  <p className="text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+                  <p className="text-xs text-[#334155] dark:text-[#CBD5E1]">
                     Last decision by <strong className="text-[#111827] dark:text-[#F1F5F9]">{q.approvedBy}</strong> on {formatDateTime(q.approvedAt)}
                   </p>
                 )}
@@ -426,13 +426,13 @@ function SubTable({
   rows: (string | number)[][];
 }) {
   return (
-    <div className="border border-[#E2E6EC] dark:border-[#2B323D] rounded-md overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#F8F9FB] dark:bg-[#0D1117] border-b border-[#E2E6EC] dark:border-[#2B323D] text-[11px] font-semibold text-[#111827] dark:text-[#F1F5F9]">
+    <div className="border border-[#CBD5E1] dark:border-[#243041] rounded-md overflow-hidden">
+      <div className="px-3 py-1.5 bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041] text-[12.5px] font-semibold text-[#111827] dark:text-[#F1F5F9]">
         {title}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[11px]">
-          <thead className="border-b border-[#EEF0F4] dark:border-[#232A35] text-[#5B6472] dark:text-[#9AA4B2]">
+        <table className="w-full text-left text-[12.5px]">
+          <thead className="border-b border-[#E2E8F0] dark:border-[#1E293B] text-[#334155] dark:text-[#CBD5E1]">
             <tr>
               {headers.map((h) => (
                 <th key={h} className="px-3 py-1.5 font-medium whitespace-nowrap">{h}</th>
@@ -442,13 +442,13 @@ function SubTable({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={headers.length} className="px-3 py-2.5 text-center text-[#8A94A3]">
+                <td colSpan={headers.length} className="px-3 py-2.5 text-center text-[#64748B]">
                   No Record Found
                 </td>
               </tr>
             ) : (
               rows.map((r, rIdx) => (
-                <tr key={rIdx} className="border-b last:border-b-0 border-[#EEF0F4] dark:border-[#232A35]">
+                <tr key={rIdx} className="border-b last:border-b-0 border-[#E2E8F0] dark:border-[#1E293B]">
                   {r.map((cell, cIdx) => (
                     <td key={cIdx} className="px-3 py-2 font-mono tabular-nums whitespace-nowrap">{cell}</td>
                   ))}

@@ -82,7 +82,7 @@ export function LoginView({
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F7F8FA] dark:bg-[#0D1117]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F1F5F9] dark:bg-[#0B1120]">
       {/* Architectural Left Brand Panel */}
       <div className="hidden lg:flex lg:w-[44%] xl:w-[46%] flex-col justify-between p-12 bg-[#11161D] text-[#F1F5F9] relative overflow-hidden">
         {/* Subtle geometric textile weave motif */}
@@ -129,7 +129,7 @@ export function LoginView({
             <button
               type="button"
               onClick={onToggleDark}
-              className="p-2 rounded-md border border-[#E2E6EC] dark:border-[#2B323D] bg-white dark:bg-[#161B22] text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors"
+              className="p-2 rounded-md border border-[#CBD5E1] dark:border-[#243041] bg-white dark:bg-[#111827] text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors"
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -143,7 +143,7 @@ export function LoginView({
               <h2 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
                 {mode === 'setup' ? 'Initial Administrator Setup' : 'Sign in to Velora 2.0'}
               </h2>
-              <p className="mt-1.5 text-sm text-[#5B6472] dark:text-[#9AA4B2]">
+              <p className="mt-1.5 text-sm text-[#334155] dark:text-[#CBD5E1]">
                 {mode === 'setup'
                   ? 'Create the first Super Administrator account. This one-time setup locks automatically once claimed.'
                   : 'Enter your individual account credentials to access authorized modules.'}
@@ -169,7 +169,7 @@ export function LoginView({
               <div>
                 <label htmlFor="auth-username" className={labelCls}>Username</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#8A94A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="auth-username"
                     type="text"
@@ -215,7 +215,7 @@ export function LoginView({
               <div>
                 <label htmlFor="auth-password" className={labelCls}>Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#8A94A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
@@ -229,7 +229,7 @@ export function LoginView({
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8A94A3] hover:text-[#374151] dark:hover:text-[#F1F5F9]"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#374151] dark:hover:text-[#F1F5F9]"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

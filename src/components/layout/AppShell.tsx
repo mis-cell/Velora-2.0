@@ -139,16 +139,16 @@ export function AppShell({
   };
 
   const sidebarContent = (isMobile: boolean) => (
-    <div className="flex flex-col h-full bg-white dark:bg-[#161B22] border-r border-[#E2E6EC] dark:border-[#2B323D]">
-      <div className={`h-14 flex items-center ${collapsed && !isMobile ? 'justify-center px-2' : 'justify-between px-4'} border-b border-[#E2E6EC] dark:border-[#2B323D]`}>
+    <div className="flex flex-col h-full bg-white dark:bg-[#111827] border-r border-[#CBD5E1] dark:border-[#243041]">
+      <div className={`h-16 flex items-center ${collapsed && !isMobile ? 'justify-center px-2' : 'justify-between px-5'} border-b border-[#CBD5E1] dark:border-[#243041]`}>
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
-          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center gap-3 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <VeloraMark className="w-7 h-7 shrink-0" />
+          <VeloraMark className="w-8 h-8 shrink-0" />
           {(!collapsed || isMobile) && (
-            <span className="font-display text-base font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+            <span className="font-display text-[18px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
               Velora 2.0
             </span>
           )}
@@ -157,23 +157,23 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="p-1.5 rounded-md text-[#5B6472] hover:bg-[#F3F4F6] dark:text-[#9AA4B2] dark:hover:bg-[#222832]"
+            className="p-2 rounded-md text-[#334155] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:bg-[#1E293B]"
             aria-label="Close navigation menu"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         ) : null}
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-5" aria-label="Primary">
+      <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-6" aria-label="Primary">
         {visibleGroups.map((group) => (
           <div key={group.label}>
             {(!collapsed || isMobile) && (
-              <p className="px-2.5 mb-1.5 text-[11px] font-medium text-[#6B7280] dark:text-[#8A94A3]">
+              <p className="px-3 mb-2 text-[12px] font-semibold text-[#475569] dark:text-[#94A3B8]">
                 {group.label}
               </p>
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = route === item.key;
@@ -186,15 +186,15 @@ export function AppShell({
                       onNavigate(item.key);
                       setMobileOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-[14px] transition-colors whitespace-nowrap cursor-pointer ${
                       collapsed && !isMobile ? 'justify-center' : ''
                     } ${
                       active
-                        ? 'bg-[#F9ECEC] text-[#A61C24] dark:bg-[#A61C24]/20 dark:text-[#F87171]'
-                        : 'text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832]'
+                        ? 'bg-[#FEF2F2] text-[#991B1B] font-semibold dark:bg-[#A61C24]/25 dark:text-[#FCA5A5]'
+                        : 'text-[#1E293B] font-medium dark:text-[#E2E8F0] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
                     {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -204,12 +204,12 @@ export function AppShell({
         ))}
       </nav>
 
-      <div className="p-2.5 border-t border-[#E2E6EC] dark:border-[#2B323D] space-y-1">
+      <div className="p-3 border-t border-[#CBD5E1] dark:border-[#243041] space-y-1">
         {!isMobile && (
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium text-[#5B6472] dark:text-[#9AA4B2] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer ${
               collapsed ? 'justify-center' : ''
             }`}
           >
@@ -222,9 +222,9 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8FA] dark:bg-[#0D1117] text-[#111827] dark:text-[#F1F5F9]">
+    <div className="min-h-screen flex bg-[#F1F5F9] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC]">
       {/* Desktop Sidebar */}
-      <aside className={`hidden lg:block shrink-0 transition-all duration-150 no-print ${collapsed ? 'w-[68px]' : 'w-[248px]'}`}>
+      <aside className={`hidden lg:block shrink-0 transition-all duration-150 no-print ${collapsed ? 'w-[72px]' : 'w-[260px]'}`}>
         <div className="sticky top-0 h-screen">{sidebarContent(false)}</div>
       </aside>
 
@@ -238,25 +238,25 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 flex items-center justify-between gap-4 px-4 lg:px-6 bg-white/95 dark:bg-[#161B22]/95 backdrop-blur-sm border-b border-[#E2E6EC] dark:border-[#2B323D] no-print">
+        <header className="sticky top-0 z-30 h-16 flex items-center justify-between gap-4 px-5 lg:px-8 bg-white dark:bg-[#111827] border-b border-[#CBD5E1] dark:border-[#243041] no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-md text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832]"
+              className="lg:hidden p-2 -ml-2 rounded-md text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <nav className="flex items-center gap-1.5 text-xs text-[#5B6472] dark:text-[#9AA4B2] min-w-0 overflow-hidden" aria-label="Breadcrumb">
+            <nav className="flex items-center gap-2 text-[14px] text-[#475569] dark:text-[#CBD5E1] min-w-0 overflow-hidden" aria-label="Breadcrumb">
               {breadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={`${crumb}-${idx}`}>
-                  {idx > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#9CA3AF]" />}
+                  {idx > 0 && <ChevronRight className="w-4 h-4 shrink-0 text-[#64748B]" />}
                   <span
                     className={`truncate ${
                       idx === breadcrumbs.length - 1
-                        ? 'font-semibold text-[#111827] dark:text-[#F1F5F9]'
-                        : ''
+                        ? 'font-semibold text-[#0F172A] dark:text-[#F8FAFC]'
+                        : 'font-medium'
                     }`}
                   >
                     {crumb}
@@ -268,47 +268,47 @@ export function AppShell({
 
           <div className="flex items-center gap-2 shrink-0">
             {remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 300 && (
-              <span className="hidden sm:inline font-mono text-xs tabular-nums text-[#B45309] dark:text-[#FBBF24] mr-1">
+              <span className="hidden sm:inline font-mono text-[13px] font-semibold tabular-nums text-[#B45309] dark:text-[#FBBF24] mr-1">
                 {formatCountdown(remainingSeconds)}
               </span>
             )}
             <button
               type="button"
               onClick={onToggleDark}
-              className="p-2 rounded-md text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors cursor-pointer"
+              className="p-2 rounded-md text-[#334155] dark:text-[#E2E8F0] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Light mode' : 'Dark mode'}
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {darkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
             </button>
             <button
               type="button"
               onClick={() => setPwdOpen(true)}
-              className="p-2 rounded-md text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors cursor-pointer"
+              className="p-2 rounded-md text-[#334155] dark:text-[#E2E8F0] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
               aria-label="Change password"
               title="Change password"
             >
-              <KeyRound className="w-4 h-4" />
+              <KeyRound className="w-[18px] h-[18px]" />
             </button>
-            <div className="hidden md:flex items-center gap-2 pl-2 ml-1 border-l border-[#E2E6EC] dark:border-[#2B323D]">
-              <div className="text-right leading-tight">
-                <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] whitespace-nowrap">{user.fullName}</p>
-                <p className="text-[11px] text-[#5B6472] dark:text-[#9AA4B2] whitespace-nowrap">{user.roles[0]?.name || 'User'}</p>
+            <div className="hidden md:flex items-center gap-2 pl-3 ml-1 border-l border-[#CBD5E1] dark:border-[#334155]">
+              <div className="text-right leading-snug">
+                <p className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] whitespace-nowrap">{user.fullName}</p>
+                <p className="text-[12px] font-medium text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap">{user.roles[0]?.name || 'User'}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={onLogout}
-              className="p-2 rounded-md text-[#A61C24] dark:text-[#F87171] hover:bg-[#F9ECEC] dark:hover:bg-[#A61C24]/20 transition-colors cursor-pointer"
+              className="p-2 rounded-md text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#A61C24]/25 transition-colors cursor-pointer"
               aria-label="Sign out"
               title="Sign out"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-[18px] h-[18px]" />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6 print-full">
+        <main className="flex-1 w-full max-w-[1480px] mx-auto px-5 sm:px-8 py-6 sm:py-7 print-full">
           {children}
         </main>
       </div>

@@ -27,31 +27,31 @@ export function StatusLabel({
   const s = status.toLowerCase();
   if (s === 'approved' || s === 'active' || s === 'success') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D] dark:text-[#4ADE80] whitespace-nowrap">
-        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#15803D] dark:text-[#4ADE80] whitespace-nowrap">
+        <CheckCircle2 className="w-4 h-4 shrink-0" />
         <span>{status}</span>
       </span>
     );
   }
   if (s === 'pending' || s === 'warning' || s === 'duplicate_blocked' || s === 'timeout') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309] dark:text-[#FBBF24] whitespace-nowrap">
-        <Clock className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#B45309] dark:text-[#FBBF24] whitespace-nowrap">
+        <Clock className="w-4 h-4 shrink-0" />
         <span>{status}</span>
       </span>
     );
   }
   if (s === 'rejected' || s === 'failed' || s === 'locked' || s === 'suspended') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] whitespace-nowrap">
-        <XCircle className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#B91C1C] dark:text-[#F87171] whitespace-nowrap">
+        <XCircle className="w-4 h-4 shrink-0" />
         <span>{status}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6472] dark:text-[#9AA4B2] whitespace-nowrap">
-      <Info className="w-3.5 h-3.5 shrink-0" />
+    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#334155] dark:text-[#CBD5E1] whitespace-nowrap">
+      <Info className="w-4 h-4 shrink-0" />
       <span>{status}</span>
     </span>
   );
@@ -95,18 +95,18 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg shadow-xl overflow-hidden`}>
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E2E6EC] dark:border-[#2B323D]">
+      <div className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg shadow-xl overflow-hidden`}>
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#CBD5E1] dark:border-[#243041]">
           <div>
-            <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">{title}</h2>
+            <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{title}</h2>
             {description && (
-              <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">{description}</p>
+              <p className="mt-0.5 text-[13px] text-[#475569] dark:text-[#CBD5E1]">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-[#5B6472] hover:text-[#111827] hover:bg-[#F3F4F6] dark:text-[#9AA4B2] dark:hover:text-[#F1F5F9] dark:hover:bg-[#222832] transition-colors"
+            className="p-1.5 rounded-md text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] dark:text-[#CBD5E1] dark:hover:text-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
@@ -141,13 +141,13 @@ export function ConfirmDialog({
     <Modal open={open} onClose={onCancel} title={title} size="sm">
       <div className="flex items-start gap-3">
         <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${destructive ? 'text-[#B91C1C] dark:text-[#F87171]' : 'text-[#B45309] dark:text-[#FBBF24]'}`} />
-        <p className="text-sm text-[#374151] dark:text-[#CBD5E1] leading-relaxed">{message}</p>
+        <p className="text-sm text-[#1E293B] dark:text-[#E2E8F0] leading-relaxed">{message}</p>
       </div>
       <div className="mt-6 flex items-center justify-end gap-2.5">
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#2B323D] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors whitespace-nowrap"
+          className={btnSecondaryCls}
         >
           Cancel
         </button>
@@ -155,11 +155,7 @@ export function ConfirmDialog({
           type="button"
           disabled={loading}
           onClick={onConfirm}
-          className={`px-4 py-2 text-xs font-medium rounded-md text-white transition-colors whitespace-nowrap disabled:opacity-60 ${
-            destructive
-              ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-              : 'bg-[#A61C24] hover:bg-[#88161D]'
-          }`}
+          className={destructive ? btnDangerCls : btnPrimaryCls}
         >
           {loading ? 'Processing...' : confirmLabel}
         </button>
@@ -187,13 +183,13 @@ export function ToastContainer({ toasts, onDismiss }: { toasts: ToastItem[]; onD
           ) : t.type === 'warning' ? (
             <AlertTriangle className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
           ) : (
-            <Info className="w-4 h-4 text-[#5B6472] dark:text-[#9AA4B2] shrink-0" />
+            <Info className="w-4 h-4 text-[#334155] dark:text-[#CBD5E1] shrink-0" />
           );
 
         return (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-start gap-2.5 px-4 py-3 bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg shadow-lg text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="pointer-events-auto flex items-start gap-2.5 px-4 py-3 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg shadow-lg text-[13px] font-medium text-[#0F172A] dark:text-[#F8FAFC]"
             role="status"
           >
             {icon}
@@ -201,10 +197,10 @@ export function ToastContainer({ toasts, onDismiss }: { toasts: ToastItem[]; onD
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="text-[#5B6472] hover:text-[#111827] dark:text-[#9AA4B2] dark:hover:text-[#F1F5F9]"
+              className="text-[#475569] hover:text-[#0F172A] dark:text-[#CBD5E1] dark:hover:text-[#F8FAFC] cursor-pointer"
               aria-label="Dismiss notification"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         );
@@ -217,10 +213,10 @@ export function SkeletonRows({ rows = 5, cols = 6 }: { rows?: number; cols?: num
   return (
     <>
       {Array.from({ length: rows }).map((_, rIdx) => (
-        <tr key={rIdx} className="border-b border-[#EEF0F4] dark:border-[#232A35]">
+        <tr key={rIdx} className="border-b border-[#E2E8F0] dark:border-[#1E293B]">
           {Array.from({ length: cols }).map((__, cIdx) => (
             <td key={cIdx} className="px-3 py-3">
-              <div className="h-3.5 bg-[#E5E7EB] dark:bg-[#232A35] rounded animate-pulse" />
+              <div className="h-3.5 bg-[#E5E7EB] dark:bg-[#1E293B] rounded animate-pulse" />
             </td>
           ))}
         </tr>
@@ -239,25 +235,25 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="py-12 px-6 text-center border border-dashed border-[#D6DBE3] dark:border-[#2B323D] rounded-lg bg-[#FAFBFC] dark:bg-[#11161D]">
-      <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">{title}</p>
-      <p className="mt-1 text-xs text-[#5B6472] dark:text-[#9AA4B2] max-w-md mx-auto">{description}</p>
+    <div className="py-12 px-6 text-center border border-dashed border-[#CBD5E1] dark:border-[#334155] rounded-lg bg-white dark:bg-[#111827]">
+      <p className="text-base font-semibold text-[#0F172A] dark:text-[#F8FAFC]">{title}</p>
+      <p className="mt-1.5 text-[13px] text-[#475569] dark:text-[#CBD5E1] max-w-md mx-auto">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
 export const inputCls =
-  'w-full px-3 py-2 text-sm rounded-md bg-white dark:bg-[#0D1117] border border-[#D6DBE3] dark:border-[#2B323D] text-[#111827] dark:text-[#F1F5F9] placeholder-[#8A94A3] focus:border-[#A61C24] dark:focus:border-[#E04F58] transition-colors disabled:opacity-60 disabled:bg-[#F3F4F6] dark:disabled:bg-[#161B22]';
+  'w-full min-h-[38px] px-3 py-2 text-sm rounded-md bg-white dark:bg-[#0B1120] border border-[#CBD5E1] dark:border-[#334155] text-[#0F172A] dark:text-[#F8FAFC] placeholder-[#64748B] dark:placeholder-[#94A3B8] focus:border-[#A61C24] dark:focus:border-[#F87171] transition-colors disabled:opacity-70 disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B]';
 
 export const labelCls =
-  'block text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] mb-1';
+  'block text-[13px] font-semibold text-[#1E293B] dark:text-[#E2E8F0] mb-1.5';
 
 export const btnPrimaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-[#A61C24] hover:bg-[#88161D] text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';
+  'inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 text-[13px] font-semibold rounded-md bg-[#A61C24] hover:bg-[#88161D] text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';
 
 export const btnSecondaryCls =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md border border-[#D6DBE3] dark:border-[#2B323D] bg-white dark:bg-[#161B22] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F3F4F6] dark:hover:bg-[#222832] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';
+  'inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 text-[13px] font-semibold rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#F1F5F9] dark:hover:bg-[#334155] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';
 
 export const btnDangerCls =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md bg-[#B91C1C] hover:bg-[#991B1B] text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';
+  'inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 text-[13px] font-semibold rounded-md bg-[#B91C1C] hover:bg-[#991B1B] text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer';

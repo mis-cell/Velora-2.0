@@ -50,7 +50,7 @@ export function SettingsView({
   };
 
   if (loading || !settings) {
-    return <div className="py-12 text-center text-xs text-[#5B6472]">Loading settings...</div>;
+    return <div className="py-12 text-center text-xs text-[#334155]">Loading settings...</div>;
   }
 
   return (
@@ -59,14 +59,14 @@ export function SettingsView({
         <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
           Application Settings
         </h1>
-        <p className="mt-0.5 text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+        <p className="mt-0.5 text-xs text-[#334155] dark:text-[#CBD5E1]">
           Configure organization metadata, inactivity session limits, and brute-force protection thresholds.
         </p>
       </div>
 
       <form
         onSubmit={handleSave}
-        className="bg-white dark:bg-[#161B22] border border-[#E2E6EC] dark:border-[#2B323D] rounded-lg p-6 space-y-5"
+        className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg p-6 space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -163,7 +163,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-4 border-t border-[#EEF0F4] dark:border-[#232A35] text-xs text-[#5B6472] dark:text-[#9AA4B2]">
+        <div className="flex items-center justify-between pt-4 border-t border-[#E2E8F0] dark:border-[#1E293B] text-xs text-[#334155] dark:text-[#CBD5E1]">
           <span>Last updated by {settings.updatedBy} on {formatDateTime(settings.updatedAt)}</span>
           {canEdit && (
             <button type="submit" disabled={saving} className={btnPrimaryCls}>
