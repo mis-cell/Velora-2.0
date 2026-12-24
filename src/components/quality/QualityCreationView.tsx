@@ -3,7 +3,6 @@ import { Edit3, RefreshCw, Search, Trash2 } from 'lucide-react';
 import {
   END_PRODUCTS,
   QUALITY_GROUPS,
-  buildCodeDescription,
   type CompositionType,
   type EndProduct,
   type QualityRecord,
@@ -185,8 +184,6 @@ export function QualityCreationView({
     editingId,
   ]);
 
-  const codePreview = buildCodeDescription(form);
-
   const handleRefresh = () => {
     setEditingId(null);
     setForm(emptyQualityForm(nextCode));
@@ -289,9 +286,6 @@ export function QualityCreationView({
           <h1 className="font-display text-2xl font-semibold text-[#111827] dark:text-[#F1F5F9]">
             Quality Creation / Updation
           </h1>
-          <p className="mt-1 font-mono text-xs text-[#334155] dark:text-[#CBD5E1] break-all">
-            {codePreview}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
