@@ -230,16 +230,38 @@ export async function ensurePostgresSchema(pool: pg.Pool): Promise<void> {
       }
     }
 
-    // Add newer quality columns idempotently on already-provisioned databases
-    await client.query(`
-      ALTER TABLE qualities
-        ADD COLUMN IF NOT EXISTS cgs_quality_warp TEXT NOT NULL DEFAULT '',
-        ADD COLUMN IF NOT EXISTS fps_quality_warp TEXT NOT NULL DEFAULT '',
-        ADD COLUMN IF NOT EXISTS cgs_quality_weft TEXT NOT NULL DEFAULT '',
-        ADD COLUMN IF NOT EXISTS fps_quality_weft TEXT NOT NULL DEFAULT '',
-        ADD COLUMN IF NOT EXISTS cut_length NUMERIC(10,3),
-        ADD COLUMN IF NOT EXISTS total_ends NUMERIC(10,3)
-    `);
+    // Add newer quality columns only if missing (avoids 'must be owner' error when already added)
+    const extCols = ['cgs_quality_warp', 'fps_quality_warp', 'cgs_quality_weft', 'fps_quality_weft', 'cut_length', 'total_ends'];
+    const existingColsRes = await client.query<{ column_name: string }>(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'qualities' AND column_name = ANY($1::text[])`,
+      [extCols]
+    );
+    const presentCols = new Set(existingColsRes.rows.map((r) => r.column_name));
+    const missingCols = extCols.filter((c) => !presentCols.has(c));
+    if (missingCols.length > 0) {
+      await client.query('SAVEPOINT sp_alter_qualities');
+      try {
+        await client.query(`
+          ALTER TABLE qualities
+            ADD COLUMN IF NOT EXISTS cgs_quality_warp TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS fps_quality_warp TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS cgs_quality_weft TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS fps_quality_weft TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS cut_length NUMERIC(10,3),
+            ADD COLUMN IF NOT EXISTS total_ends NUMERIC(10,3)
+        `);
+        await client.query('RELEASE SAVEPOINT sp_alter_qualities');
+      } catch (alterErr) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_alter_qualities');
+        throw new Error(
+          `Table "qualities" is missing columns (${missingCols.join(', ')}) and current DB role cannot ALTER it. ` +
+            `Run database/velora2_schema.sql or ALTER TABLE as the table owner. ` +
+            `Detail: ${alterErr instanceof Error ? alterErr.message : String(alterErr)}`
+        );
+      }
+    }
 
     // Seed modules lookup table
     for (const mod of APP_MODULES) {

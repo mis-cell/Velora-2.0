@@ -264,7 +264,9 @@ class VeloraStore {
         `[VeloraStore] Failed to connect to PostgreSQL "${summary.database}" at ${summary.host}:${summary.port}:`,
         err instanceof Error ? err.message : err
       );
-      throw err;
+      console.error(`[VeloraStore] Falling back to local JSON store at ${DATA_FILE} so the server stays online.`);
+      this.applyEnvAdminOverride();
+      this.pruneExpiredSessionsInternal(true);
     }
   }
 
