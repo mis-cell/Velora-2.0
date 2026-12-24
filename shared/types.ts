@@ -232,6 +232,12 @@ export interface QualityRecord extends BaseAuditFields {
   factor: number | null;
   swTwReqdPerYard: number | null;
   finisherLength: number | null;
+  cgsQualityWarp?: string;
+  fpsQualityWarp?: string;
+  cgsQualityWeft?: string;
+  fpsQualityWeft?: string;
+  cutLength?: number | null;
+  totalEnds?: number | null;
 
   // Linked composition codes (0 when unselected)
   pCode: number;
@@ -427,3 +433,153 @@ export function gmsPerMeter(gsm: number, widthCm: number): number {
   if (!gsm || !widthCm) return 0;
   return Number((gsm * (widthCm / 100)).toFixed(3));
 }
+
+// ======================== APPROVED QUALITY FIELD LOCKS ========================
+
+export type LockableQualityField =
+  | 'qualityCode'
+  | 'oldQualityCode'
+  | 'qualityGroup'
+  | 'groupDescription'
+  | 'baleWeightKgs'
+  | 'packsheetWeightKgs'
+  | 'qualityNameCgs'
+  | 'qualityNameFps'
+  | 'hsnCode'
+  | 'fCode'
+  | 'wasCode'
+  | 'wfsCode'
+  | 'cgsQualityWarp'
+  | 'fpsQualityWarp'
+  | 'cgsQualityWeft'
+  | 'fpsQualityWeft'
+  | 'cutLength'
+  | 'totalEnds'
+  | 'standardMoisture'
+  | 'noOfChatak'
+  | 'chatakConversionRate';
+
+export const YARN_END_PRODUCTS: readonly EndProduct[] = [
+  'Yarn',
+  'Twin',
+  'Sale Yarn',
+  'Blended Yarn',
+];
+
+export const BAG_END_PRODUCTS: readonly EndProduct[] = ['Bag'];
+
+export const FABRIC_END_PRODUCTS: readonly EndProduct[] = [
+  'Fabric',
+  'Felt',
+  'Knitted Fabric',
+  'Square Sheet',
+  'Webbing',
+  'Blended Fabric',
+  'Soil Saver',
+];
+
+export const QUALITY_FIELD_LABELS: Record<LockableQualityField, string> = {
+  qualityCode: 'Quality Code',
+  oldQualityCode: 'Old Quality Code',
+  qualityGroup: 'Quality Group',
+  groupDescription: 'Group Description',
+  baleWeightKgs: 'Bale Weight (kgs)',
+  packsheetWeightKgs: 'Packsheet Weight (kgs)',
+  qualityNameCgs: 'Quality Name (CGS)',
+  qualityNameFps: 'Quality Name (FPS)',
+  hsnCode: 'HSN Code',
+  fCode: 'Fabric Code',
+  wasCode: 'CGS/FPS Quality (Warp)',
+  wfsCode: 'CGS/FPS Quality (Weft)',
+  cgsQualityWarp: 'CGS Quality (Warp)',
+  fpsQualityWarp: 'FPS Quality (Warp)',
+  cgsQualityWeft: 'CGS Quality (Weft)',
+  fpsQualityWeft: 'FPS Quality (Weft)',
+  cutLength: 'Cut Length',
+  totalEnds: 'Total Ends',
+  standardMoisture: 'Standard Moisture',
+  noOfChatak: 'No. of Chatak',
+  chatakConversionRate: 'Chatak Conversion Rate',
+};
+
+const LOCKED_FIELDS_YARN: readonly LockableQualityField[] = [
+  'qualityCode',
+  'oldQualityCode',
+  'qualityGroup',
+  'groupDescription',
+  'qualityNameCgs',
+  'qualityNameFps',
+  'hsnCode',
+  'standardMoisture',
+];
+
+const LOCKED_FIELDS_BAG: readonly LockableQualityField[] = [
+  'qualityCode',
+  'qualityGroup',
+  'groupDescription',
+  'baleWeightKgs',
+  'packsheetWeightKgs',
+  'qualityNameCgs',
+  'qualityNameFps',
+  'hsnCode',
+  'fCode',
+  'wasCode',
+  'wfsCode',
+  'cgsQualityWarp',
+  'fpsQualityWarp',
+  'cgsQualityWeft',
+  'fpsQualityWeft',
+  'cutLength',
+  'standardMoisture',
+];
+
+const LOCKED_FIELDS_FABRIC: readonly LockableQualityField[] = [
+  'qualityCode',
+  'qualityGroup',
+  'groupDescription',
+  'qualityNameCgs',
+  'qualityNameFps',
+  'baleWeightKgs',
+  'packsheetWeightKgs',
+  'hsnCode',
+  'totalEnds',
+  'wasCode',
+  'wfsCode',
+  'cgsQualityWarp',
+  'cgsQualityWeft',
+  'standardMoisture',
+  'noOfChatak',
+  'chatakConversionRate',
+  'oldQualityCode',
+];
+
+export function getLockedFieldsForEndProduct(endProduct: EndProduct): readonly LockableQualityField[] {
+  if (BAG_END_PRODUCTS.includes(endProduct)) return LOCKED_FIELDS_BAG;
+  if (FABRIC_END_PRODUCTS.includes(endProduct)) return LOCKED_FIELDS_FABRIC;
+  return LOCKED_FIELDS_YARN;
+}
+
+export function isQualityAdmin(
+  user:
+    | {
+        roleIds?: string[];
+        roles?: { id: string; name: string }[];
+      }
+    | null
+    | undefined
+): boolean {
+  if (!user) return false;
+  if (user.roleIds?.some((id) => id === 'role-super-admin' || id === 'role-admin')) {
+    return true;
+  }
+  if (
+    user.roles?.some((r) => {
+      const n = r.name.trim().toLowerCase();
+      return n === 'super administrator' || n === 'administrator';
+    })
+  ) {
+    return true;
+  }
+  return false;
+}
+

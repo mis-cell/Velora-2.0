@@ -48,6 +48,16 @@ import {
   createSeedSettings,
 } from './seedData.ts';
 import { hashPassword } from './security.ts';
+import type pg from 'pg';
+import {
+  createEmptySyncState,
+  createPostgresPool,
+  ensurePostgresSchema,
+  getPostgresConfigSummary,
+  loadDatabaseFromPostgres,
+  syncDatabaseToPostgres,
+  type PostgresSyncState,
+} from './postgres.ts';
 
 export interface StoredUser {
   id: string;
@@ -161,40 +171,122 @@ function createInitialDatabase(): VeloraDatabase {
   return db;
 }
 
+export function readJsonStoreFile(): VeloraDatabase | null {
+  try {
+    if (!fs.existsSync(DATA_FILE)) return null;
+    const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as VeloraDatabase;
+    if (parsed && Array.isArray(parsed.users) && parsed.compositions && Array.isArray(parsed.qualities)) {
+      return parsed;
+    }
+  } catch (err) {
+    console.error('Failed to read local JSON store:', err);
+  }
+  return null;
+}
+
 class VeloraStore {
   private db: VeloraDatabase;
   private mutex: Promise<void> = Promise.resolve();
+  private pool: pg.Pool | null = null;
+  private syncState: PostgresSyncState = createEmptySyncState();
+  private storageMode: 'postgresql' | 'json' = 'json';
+  private initialized = false;
 
   constructor() {
-    this.db = this.load();
-    this.applyEnvAdminOverride();
-    this.pruneExpiredSessionsInternal(true);
+    this.db = this.loadLocal();
+    this.pruneExpiredSessionsInternal(false);
   }
 
-  private load(): VeloraDatabase {
+  public getStorageMode(): 'postgresql' | 'json' {
+    return this.storageMode;
+  }
+
+  public async init(): Promise<void> {
+    if (this.initialized) return;
+    this.initialized = true;
+
+    const summary = getPostgresConfigSummary();
+    if (!summary.configured) {
+      this.applyEnvAdminOverride();
+      this.pruneExpiredSessionsInternal(true);
+      console.log(`[VeloraStore] PostgreSQL not configured; using local JSON store at ${DATA_FILE}`);
+      return;
+    }
+
+    const pool = createPostgresPool();
+    if (!pool) return;
+
+    try {
+      await ensurePostgresSchema(pool);
+      const loaded = await loadDatabaseFromPostgres(pool);
+
+      this.pool = pool;
+      this.storageMode = 'postgresql';
+
+      if (loaded.hasData) {
+        this.db = loaded.db;
+        this.syncState = loaded.syncState;
+        this.db.settings.databaseTargetName = summary.database;
+        console.log(
+          `[VeloraStore] Connected to PostgreSQL database "${summary.database}" at ${summary.host}:${summary.port} ` +
+            `(${this.db.users.length} users, ${this.db.qualities.length} qualities)`
+        );
+      } else {
+        // Empty PostgreSQL database: auto-import existing local JSON data if present, otherwise seed fresh
+        const existingJson = readJsonStoreFile();
+        if (existingJson) {
+          this.db = existingJson;
+          this.db.settings.databaseTargetName = summary.database;
+          console.log(
+            `[VeloraStore] PostgreSQL "${summary.database}" is empty — migrating existing data from ${DATA_FILE} ` +
+              `(${this.db.users.length} users, ${this.db.qualities.length} qualities)...`
+          );
+        } else {
+          this.db = createInitialDatabase();
+          this.db.settings.databaseTargetName = summary.database;
+          console.log(`[VeloraStore] PostgreSQL "${summary.database}" is empty — seeding initial master data...`);
+        }
+        this.syncState = await syncDatabaseToPostgres(pool, createEmptySyncState(), this.db);
+        console.log(`[VeloraStore] PostgreSQL "${summary.database}" migration/sync complete.`);
+      }
+
+      const envChanged = this.applyEnvAdminOverrideInternal();
+      const pruned = this.pruneExpiredSessionsInternal(false);
+      if (envChanged || pruned > 0) {
+        this.syncState = await syncDatabaseToPostgres(pool, this.syncState, this.db);
+      }
+    } catch (err) {
+      await pool.end().catch(() => {});
+      this.pool = null;
+      this.storageMode = 'json';
+      console.error(
+        `[VeloraStore] Failed to connect to PostgreSQL "${summary.database}" at ${summary.host}:${summary.port}:`,
+        err instanceof Error ? err.message : err
+      );
+      throw err;
+    }
+  }
+
+  private loadLocal(): VeloraDatabase {
     try {
       if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
       }
-      if (fs.existsSync(DATA_FILE)) {
-        const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-        const parsed = JSON.parse(raw) as VeloraDatabase;
-        if (parsed && Array.isArray(parsed.users) && parsed.compositions && Array.isArray(parsed.qualities)) {
-          return parsed;
-        }
-      }
+      const existing = readJsonStoreFile();
+      if (existing) return existing;
     } catch (err) {
       console.error('Failed to load Velora 2.0 store, initializing clean schema:', err);
     }
     const fresh = createInitialDatabase();
-    this.persist(fresh);
+    this.persistLocal(fresh);
     return fresh;
   }
 
-  private applyEnvAdminOverride(): void {
+  private applyEnvAdminOverrideInternal(): boolean {
     const envUser = (process.env.VELORA_ADMIN_USERNAME || '').trim().toLowerCase();
     const envPass = process.env.VELORA_ADMIN_PASSWORD || '';
-    if (!envUser || !envPass) return;
+    if (!envUser || !envPass) return false;
     const now = new Date().toISOString();
     const existing = this.db.users.find((u) => u.username.toLowerCase() === envUser && !u.isArchived);
     if (existing) {
@@ -223,16 +315,27 @@ class VeloraStore {
         updatedAt: now,
       });
     }
-    this.persist(this.db);
+    return true;
   }
 
-  private persist(data: VeloraDatabase): void {
+  private applyEnvAdminOverride(): void {
+    if (this.applyEnvAdminOverrideInternal()) {
+      this.persistLocal(this.db);
+    }
+  }
+
+  private persistLocal(data: VeloraDatabase): void {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     const tmpFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(tmpFile, DATA_FILE);
+  }
+
+  private persist(data: VeloraDatabase): void {
+    if (this.storageMode === 'postgresql') return;
+    this.persistLocal(data);
   }
 
   /** Serializes read/write operations so login & session creation remain strictly atomic */
@@ -243,12 +346,23 @@ class VeloraStore {
       release = resolve;
     });
     await prev;
+    const pool = this.pool;
+    const backup = save && pool ? structuredClone(this.db) : null;
     try {
       const result = await fn(this.db);
       if (save) {
-        this.persist(this.db);
+        if (pool) {
+          this.syncState = await syncDatabaseToPostgres(pool, this.syncState, this.db);
+        } else {
+          this.persistLocal(this.db);
+        }
       }
       return result;
+    } catch (err) {
+      if (backup) {
+        this.db = backup;
+      }
+      throw err;
     } finally {
       release();
     }

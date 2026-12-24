@@ -13,16 +13,20 @@ import {
   COMPOSITION_TYPES,
   END_PRODUCTS,
   PERMISSION_ACTIONS,
+  QUALITY_FIELD_LABELS,
   buildCodeDescription,
   buildCompositionSignature,
   cmsToInches,
+  getLockedFieldsForEndProduct,
   gmsPerMeter,
   gramsToOzs,
   gsmToOzsPerYd,
+  isQualityAdmin,
   type BagComposition,
   type BatchComposition,
   type CompositionType,
   type CountComposition,
+  type LockableQualityField,
   type FabricComposition,
   type ModuleKey,
   type ModulePermissions,
@@ -197,6 +201,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'velora-2.0',
+    storageMode: store.getStorageMode(),
     databaseTarget: store.getSnapshot().settings.databaseTargetName,
     timestamp: new Date().toISOString(),
   });
@@ -921,6 +926,12 @@ const qualitySchema = z.object({
   factor: nullableNum.optional(),
   swTwReqdPerYard: nullableNum.optional(),
   finisherLength: nullableNum.optional(),
+  cgsQualityWarp: z.string().trim().max(200).optional().default(''),
+  fpsQualityWarp: z.string().trim().max(200).optional().default(''),
+  cgsQualityWeft: z.string().trim().max(200).optional().default(''),
+  fpsQualityWeft: z.string().trim().max(200).optional().default(''),
+  cutLength: nullableNum.optional(),
+  totalEnds: nullableNum.optional(),
   pCode: z.coerce.number().int().min(0).optional().default(0),
   fCode: z.coerce.number().int().min(0).optional().default(0),
   wasCode: z.coerce.number().int().min(0).optional().default(0),
@@ -1119,6 +1130,12 @@ app.post('/api/qualities', csrfProtect, requireAuth, requirePermission('quality_
       factor: d.factor ?? null,
       swTwReqdPerYard: d.swTwReqdPerYard ?? null,
       finisherLength: d.finisherLength ?? null,
+      cgsQualityWarp: d.cgsQualityWarp || '',
+      fpsQualityWarp: d.fpsQualityWarp || '',
+      cgsQualityWeft: d.cgsQualityWeft || '',
+      fpsQualityWeft: d.fpsQualityWeft || '',
+      cutLength: d.cutLength ?? null,
+      totalEnds: d.totalEnds ?? null,
       pCode: d.pCode,
       fCode: d.fCode,
       wasCode: d.wasCode,
@@ -1178,6 +1195,7 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
     return;
   }
   const actor = req.authUser!.username;
+  const isAdmin = isQualityAdmin(store.toSafeUser(req.authUser!));
   const ip = getClientIp(req);
   const now = new Date().toISOString();
 
@@ -1185,6 +1203,70 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
     const rec = db.qualities.find((q) => q.id === req.params.id);
     if (!rec) return { notFound: true } as const;
     const d = parsed.data;
+
+    // Enforce approved-quality field-level lock for non-admin users
+    if (rec.status === 'Approved' && !isAdmin) {
+      if (d.endProduct !== rec.endProduct) {
+        return {
+          lockedError: `Approved quality End Product ("${rec.endProduct}") is locked and can only be edited by an Administrator.`,
+        } as const;
+      }
+
+      const normStr = (v: unknown) => String(v ?? '').trim();
+      const normNum = (v: unknown): number | null => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      };
+
+      const lockedFields = getLockedFieldsForEndProduct(rec.endProduct);
+      const changed: string[] = [];
+
+      const checkField = (field: LockableQualityField) => {
+        if (field === 'qualityCode') return; // always immutable on PUT
+        if (
+          field === 'baleWeightKgs' ||
+          field === 'packsheetWeightKgs' ||
+          field === 'standardMoisture' ||
+          field === 'noOfChatak' ||
+          field === 'chatakConversionRate' ||
+          field === 'cutLength' ||
+          field === 'totalEnds'
+        ) {
+          if (normNum(d[field]) !== normNum(rec[field])) {
+            changed.push(QUALITY_FIELD_LABELS[field]);
+          }
+          return;
+        }
+        if (field === 'fCode' || field === 'wasCode' || field === 'wfsCode') {
+          if (Number(d[field] ?? 0) !== Number(rec[field] ?? 0)) {
+            changed.push(QUALITY_FIELD_LABELS[field]);
+          }
+          return;
+        }
+        if (field === 'qualityNameFps') {
+          const submittedFps = normStr(d.qualityNameFps) || normStr(d.qualityNameCgs);
+          if (submittedFps !== normStr(rec.qualityNameFps)) {
+            changed.push(QUALITY_FIELD_LABELS[field]);
+          }
+          return;
+        }
+        if (normStr(d[field]) !== normStr(rec[field])) {
+          changed.push(QUALITY_FIELD_LABELS[field]);
+        }
+      };
+
+      for (const f of lockedFields) {
+        checkField(f);
+      }
+
+      if (changed.length > 0) {
+        return {
+          lockedError: `This quality is approved. Only an Administrator can edit locked fields for ${rec.endProduct}: ${changed.join(', ')}.`,
+        } as const;
+      }
+    }
+
     const dup = findDuplicateQuality(db.qualities, d, rec.id);
     if (dup) {
       return { duplicate: dup } as const;
@@ -1219,6 +1301,12 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
       factor: d.factor ?? null,
       swTwReqdPerYard: d.swTwReqdPerYard ?? null,
       finisherLength: d.finisherLength ?? null,
+      cgsQualityWarp: d.cgsQualityWarp || '',
+      fpsQualityWarp: d.fpsQualityWarp || '',
+      cgsQualityWeft: d.cgsQualityWeft || '',
+      fpsQualityWeft: d.fpsQualityWeft || '',
+      cutLength: d.cutLength ?? null,
+      totalEnds: d.totalEnds ?? null,
       pCode: d.pCode,
       fCode: d.fCode,
       wasCode: d.wasCode,
@@ -1235,12 +1323,19 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
       updatedAt: now,
       updatedBy: actor,
     });
-    store.appendAuditInternal(req.authUser!.id, actor, 'quality_creation', 'UPDATE', String(rec.qualityCode), `Updated quality ${rec.qualityCode}`, ip);
+    store.appendAuditInternal(req.authUser!.id, actor, 'quality_creation', 'UPDATE', String(rec.qualityCode), `Updated quality ${rec.qualityCode}${rec.status === 'Approved' && isAdmin ? ' (Admin override on approved record)' : ''}`, ip);
     return { record: rec } as const;
   });
 
   if ('notFound' in result && result.notFound) {
     res.status(404).json({ error: 'Quality record not found.' });
+    return;
+  }
+  if ('lockedError' in result && result.lockedError) {
+    res.status(403).json({
+      error: result.lockedError,
+      code: 'APPROVED_FIELD_LOCKED',
+    });
     return;
   }
   if ('duplicate' in result && result.duplicate) {
@@ -1945,6 +2040,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 async function startServer() {
+  await store.init();
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

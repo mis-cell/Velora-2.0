@@ -131,7 +131,7 @@ export function createSeedSettings(): AppSettings {
     maxFailedLoginAttempts: 5,
     lockoutDurationMinutes: 5,
     defaultStandardMoisture: 17.5,
-    databaseTargetName: 'velora2',
+    databaseTargetName: process.env.PGDATABASE || 'velora2.0',
     updatedAt: NOW,
     updatedBy: SEED_ACTOR,
   };

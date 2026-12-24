@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Edit3, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Edit3, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import {
+  BAG_END_PRODUCTS,
   END_PRODUCTS,
+  FABRIC_END_PRODUCTS,
   QUALITY_GROUPS,
+  getLockedFieldsForEndProduct,
+  isQualityAdmin,
   type CompositionType,
   type EndProduct,
+  type LockableQualityField,
   type QualityRecord,
   type SafeUser,
 } from '../../../shared/types.ts';
@@ -101,6 +106,12 @@ function emptyQualityForm(nextCode: number) {
     factor: '',
     swTwReqdPerYard: '',
     finisherLength: '',
+    cgsQualityWarp: '',
+    fpsQualityWarp: '',
+    cgsQualityWeft: '',
+    fpsQualityWeft: '',
+    cutLength: '',
+    totalEnds: '',
     pCode: 0,
     fCode: 0,
     wasCode: 0,
@@ -127,6 +138,7 @@ export function QualityCreationView({
   const [tabRecords, setTabRecords] = useState<Record<string, unknown>[]>([]);
   const [nextCode, setNextCode] = useState(10997);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState<QualityRecord['status'] | null>(null);
   const [form, setForm] = useState(() => emptyQualityForm(10997));
   const [matchedQualities, setMatchedQualities] = useState<QualityRecord[]>([]);
   const [qualityList, setQualityList] = useState<QualityRecord[]>([]);
@@ -141,6 +153,23 @@ export function QualityCreationView({
   const canCreate = can(user, 'quality_creation', 'create');
   const canEdit = can(user, 'quality_creation', 'edit');
   const canDelete = can(user, 'quality_creation', 'delete');
+  const isAdmin = isQualityAdmin(user);
+  const isApprovedLocked = Boolean(editingId && editingStatus === 'Approved' && !isAdmin);
+  const isBagProduct = BAG_END_PRODUCTS.includes(form.endProduct);
+  const isFabricProduct = FABRIC_END_PRODUCTS.includes(form.endProduct);
+
+  const lockedFieldSet = useMemo(() => {
+    if (!isApprovedLocked) return new Set<LockableQualityField>();
+    return new Set<LockableQualityField>(getLockedFieldsForEndProduct(form.endProduct));
+  }, [isApprovedLocked, form.endProduct]);
+
+  const isFieldLocked = (field: LockableQualityField) => lockedFieldSet.has(field);
+  const isPickerTabLocked = (key: PickerTab['key']) => {
+    if (key === 'fCode') return isFieldLocked('fCode');
+    if (key === 'wasCode') return isFieldLocked('wasCode');
+    if (key === 'wfsCode') return isFieldLocked('wfsCode');
+    return false;
+  };
 
   const loadMeta = useCallback(async () => {
     try {
@@ -251,11 +280,13 @@ export function QualityCreationView({
 
   const handleRefresh = () => {
     setEditingId(null);
+    setEditingStatus(null);
     setForm(emptyQualityForm(nextCode));
   };
 
   const handleEditQuality = (q: QualityRecord) => {
     setEditingId(q.id);
+    setEditingStatus(q.status);
     setForm({
       qualityCode: q.qualityCode,
       oldQualityCode: q.oldQualityCode || '',
@@ -286,6 +317,12 @@ export function QualityCreationView({
       factor: q.factor != null ? String(q.factor) : '',
       swTwReqdPerYard: q.swTwReqdPerYard != null ? String(q.swTwReqdPerYard) : '',
       finisherLength: q.finisherLength != null ? String(q.finisherLength) : '',
+      cgsQualityWarp: q.cgsQualityWarp || '',
+      fpsQualityWarp: q.fpsQualityWarp || '',
+      cgsQualityWeft: q.cgsQualityWeft || '',
+      fpsQualityWeft: q.fpsQualityWeft || '',
+      cutLength: q.cutLength != null ? String(q.cutLength) : '',
+      totalEnds: q.totalEnds != null ? String(q.totalEnds) : '',
       pCode: q.pCode,
       fCode: q.fCode,
       wasCode: q.wasCode,
@@ -409,8 +446,10 @@ export function QualityCreationView({
             <select
               id="end-product-select"
               value={form.endProduct}
+              disabled={isApprovedLocked}
               onChange={(e) => setF('endProduct', e.target.value as EndProduct)}
               className={`${inputCls} w-44 py-1.5`}
+              title={isApprovedLocked ? 'Locked on approved quality — Admin only' : undefined}
             >
               {END_PRODUCTS.map((ep) => (
                 <option key={ep} value={ep}>{ep}</option>
@@ -447,7 +486,10 @@ export function QualityCreationView({
                     : 'text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F3F4F6] dark:hover:bg-[#222832]'
                 }`}
               >
-                <span className="truncate">{tab.label}</span>
+                <span className="truncate flex items-center gap-1.5">
+                  {isPickerTabLocked(tab.key) && <Lock className="w-3 h-3 shrink-0 opacity-80" />}
+                  <span className="truncate">{tab.label}</span>
+                </span>
                 <span className={`font-mono text-[12.5px] shrink-0 ${active ? 'text-white/90' : selectedCode > 0 ? 'text-[#A61C24] dark:text-[#E04F58] font-semibold' : 'text-[#9CA3AF]'}`}>
                   {selectedCode > 0 ? `${tab.code}${selectedCode}` : tab.code}
                 </span>
@@ -459,13 +501,20 @@ export function QualityCreationView({
         {/* Right selector table */}
         <div className="lg:col-span-9 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden flex flex-col max-h-[380px]">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#CBD5E1] dark:border-[#243041] bg-[#F1F5F9] dark:bg-[#0B1120]">
-            <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
-              {activeTab.label} — {activeTab.code}
+            <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
+              {isPickerTabLocked(activeTab.key) && <Lock className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />}
+              <span>{activeTab.label} — {activeTab.code}</span>
+              {isPickerTabLocked(activeTab.key) && (
+                <span className="text-[11px] font-medium text-[#B45309] dark:text-[#FBBF24] ml-1">
+                  (Locked — Admin only)
+                </span>
+              )}
             </h2>
             <button
               type="button"
+              disabled={isPickerTabLocked(activeTab.key)}
               onClick={() => setF(activeTab.key, 0)}
-              className="text-xs text-[#A61C24] dark:text-[#F87171] hover:underline cursor-pointer"
+              className="text-xs text-[#A61C24] dark:text-[#F87171] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
             >
               Un-select ({form[activeTab.key] > 0 ? `Selected: ${form[activeTab.key]}` : 'None'})
             </button>
@@ -483,6 +532,7 @@ export function QualityCreationView({
                 {tabRecords.map((rec) => {
                   const codeNo = Number(rec.codeNo);
                   const selected = form[activeTab.key] === codeNo;
+                  const tabLocked = isPickerTabLocked(activeTab.key);
                   const summary =
                     activeTab.compType === 'packing'
                       ? `${rec.quantity} ${rec.uom} · ${rec.type} · ${rec.packageForm}`
@@ -501,11 +551,17 @@ export function QualityCreationView({
                   return (
                     <tr
                       key={String(rec.id)}
-                      onClick={() => setF(activeTab.key, codeNo)}
-                      className={`cursor-pointer transition-colors ${
+                      onClick={() => {
+                        if (!tabLocked) setF(activeTab.key, codeNo);
+                      }}
+                      className={`transition-colors ${
+                        tabLocked
+                          ? 'opacity-65 cursor-not-allowed'
+                          : 'cursor-pointer'
+                      } ${
                         selected
                           ? 'bg-[#F9ECEC] dark:bg-[#A61C24]/20'
-                          : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                          : tabLocked ? '' : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                       }`}
                     >
                       <td className="px-3 py-2">
@@ -513,8 +569,11 @@ export function QualityCreationView({
                           type="radio"
                           name={`picker-${activeTab.key}`}
                           checked={selected}
-                          onChange={() => setF(activeTab.key, codeNo)}
-                          className="accent-[#A61C24]"
+                          disabled={tabLocked}
+                          onChange={() => {
+                            if (!tabLocked) setF(activeTab.key, codeNo);
+                          }}
+                          className="accent-[#A61C24] disabled:cursor-not-allowed"
                           aria-label={`Select code ${codeNo}`}
                         />
                       </td>
@@ -546,67 +605,188 @@ export function QualityCreationView({
             <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
               {editingId ? `Editing Quality ${form.qualityCode}` : 'Quality Specification Details'}
             </h2>
+            {editingId && editingStatus === 'Approved' && (
+              <StatusLabel status="Approved" />
+            )}
           </div>
+
+          {editingId && editingStatus === 'Approved' && (
+            isApprovedLocked ? (
+              <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-md bg-[#FFFBEB] dark:bg-[#451A03]/40 border border-[#FCD34D] dark:border-[#92400E] text-xs text-[#92400E] dark:text-[#FDE68A]">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  This quality is approved. Fixed fields for <strong>{form.endProduct}</strong> are locked and can only be edited by an Administrator.
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-md bg-[#F0FDF4] dark:bg-[#14532D]/30 border border-[#86EFAC] dark:border-[#166534] text-xs text-[#166534] dark:text-[#86EFAC]">
+                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Approved quality — all fixed fields are unlocked for Administrator editing.
+                </span>
+              </div>
+            )
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>Quality Code</label>
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Quality Code</span>
+                <Lock className="w-3 h-3 text-[#64748B]" />
+              </label>
               <input type="text" disabled value={form.qualityCode} className={`${inputCls} font-mono`} />
             </div>
             <div>
-              <label className={labelCls}>Old Quality Code</label>
-              <input type="text" value={form.oldQualityCode} onChange={(e) => setF('oldQualityCode', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Old Quality Code</span>
+                {isFieldLocked('oldQualityCode') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="text" disabled={isFieldLocked('oldQualityCode')} value={form.oldQualityCode} onChange={(e) => setF('oldQualityCode', e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Quality Group</label>
-              <select required value={form.qualityGroup} onChange={(e) => setF('qualityGroup', e.target.value)} className={inputCls}>
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Quality Group</span>
+                {isFieldLocked('qualityGroup') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <select required disabled={isFieldLocked('qualityGroup')} value={form.qualityGroup} onChange={(e) => setF('qualityGroup', e.target.value)} className={inputCls}>
                 <option value="">Select Group</option>
                 {QUALITY_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
               </select>
             </div>
             <div>
-              <label className={labelCls}>HSN Code</label>
-              <input type="text" required value={form.hsnCode} onChange={(e) => setF('hsnCode', e.target.value)} placeholder="e.g. 53071010" className={`${inputCls} font-mono`} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>HSN Code</span>
+                {isFieldLocked('hsnCode') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="text" required disabled={isFieldLocked('hsnCode')} value={form.hsnCode} onChange={(e) => setF('hsnCode', e.target.value)} placeholder="e.g. 53071010" className={`${inputCls} font-mono`} />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>Group Description</label>
-            <input type="text" required value={form.groupDescription} onChange={(e) => setF('groupDescription', e.target.value)} className={inputCls} />
+            <label className={`${labelCls} flex items-center gap-1`}>
+              <span>Group Description</span>
+              {isFieldLocked('groupDescription') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+            </label>
+            <input type="text" required disabled={isFieldLocked('groupDescription')} value={form.groupDescription} onChange={(e) => setF('groupDescription', e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className={labelCls}>Quality Name (CGS)</label>
-            <input type="text" required value={form.qualityNameCgs} onChange={(e) => setF('qualityNameCgs', e.target.value)} className={inputCls} />
+            <label className={`${labelCls} flex items-center gap-1`}>
+              <span>{isFabricProduct ? 'Quality Name / Description (CGS)' : 'Quality Name (CGS)'}</span>
+              {isFieldLocked('qualityNameCgs') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+            </label>
+            <input type="text" required disabled={isFieldLocked('qualityNameCgs')} value={form.qualityNameCgs} onChange={(e) => setF('qualityNameCgs', e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className={labelCls}>Quality Name (FPS)</label>
-            <input type="text" value={form.qualityNameFps} onChange={(e) => setF('qualityNameFps', e.target.value)} placeholder="Defaults to CGS name if left blank" className={inputCls} />
+            <label className={`${labelCls} flex items-center gap-1`}>
+              <span>{isFabricProduct ? 'Quality Name / Description (FPS)' : 'Quality Name (FPS)'}</span>
+              {isFieldLocked('qualityNameFps') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+            </label>
+            <input type="text" disabled={isFieldLocked('qualityNameFps')} value={form.qualityNameFps} onChange={(e) => setF('qualityNameFps', e.target.value)} placeholder="Defaults to CGS name if left blank" className={inputCls} />
           </div>
+
+          {(isBagProduct || isFabricProduct) && (
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+              {isBagProduct && (
+                <>
+                  <div>
+                    <label className={`${labelCls} flex items-center gap-1`}>
+                      <span>Fabric Code</span>
+                      {isFieldLocked('fCode') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                    </label>
+                    <input type="text" disabled value={form.fCode > 0 ? `F${form.fCode}` : 'Not selected'} className={`${inputCls} font-mono`} />
+                  </div>
+                  <div>
+                    <label className={`${labelCls} flex items-center gap-1`}>
+                      <span>Cut Length</span>
+                      {isFieldLocked('cutLength') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                    </label>
+                    <input type="number" step="any" disabled={isFieldLocked('cutLength')} value={form.cutLength} onChange={(e) => setF('cutLength', e.target.value)} className={inputCls} />
+                  </div>
+                </>
+              )}
+              {isFabricProduct && (
+                <div className="col-span-2">
+                  <label className={`${labelCls} flex items-center gap-1`}>
+                    <span>Total Ends</span>
+                    {isFieldLocked('totalEnds') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                  </label>
+                  <input type="number" step="any" disabled={isFieldLocked('totalEnds')} value={form.totalEnds} onChange={(e) => setF('totalEnds', e.target.value)} className={inputCls} />
+                </div>
+              )}
+              <div>
+                <label className={`${labelCls} flex items-center gap-1`}>
+                  <span>CGS Quality (Warp)</span>
+                  {isFieldLocked('cgsQualityWarp') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                </label>
+                <input type="text" disabled={isFieldLocked('cgsQualityWarp')} value={form.cgsQualityWarp} onChange={(e) => setF('cgsQualityWarp', e.target.value)} className={inputCls} />
+              </div>
+              {isBagProduct && (
+                <div>
+                  <label className={`${labelCls} flex items-center gap-1`}>
+                    <span>FPS Quality (Warp)</span>
+                    {isFieldLocked('fpsQualityWarp') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                  </label>
+                  <input type="text" disabled={isFieldLocked('fpsQualityWarp')} value={form.fpsQualityWarp} onChange={(e) => setF('fpsQualityWarp', e.target.value)} className={inputCls} />
+                </div>
+              )}
+              <div>
+                <label className={`${labelCls} flex items-center gap-1`}>
+                  <span>CGS Quality (Weft)</span>
+                  {isFieldLocked('cgsQualityWeft') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                </label>
+                <input type="text" disabled={isFieldLocked('cgsQualityWeft')} value={form.cgsQualityWeft} onChange={(e) => setF('cgsQualityWeft', e.target.value)} className={inputCls} />
+              </div>
+              {isBagProduct && (
+                <div>
+                  <label className={`${labelCls} flex items-center gap-1`}>
+                    <span>FPS Quality (Weft)</span>
+                    {isFieldLocked('fpsQualityWeft') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+                  </label>
+                  <input type="text" disabled={isFieldLocked('fpsQualityWeft')} value={form.fpsQualityWeft} onChange={(e) => setF('fpsQualityWeft', e.target.value)} className={inputCls} />
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
             <div>
-              <label className={labelCls}>Bale Weight (kgs)</label>
-              <input type="number" step="any" value={form.baleWeightKgs} onChange={(e) => setF('baleWeightKgs', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Bale Weight (kgs)</span>
+                {isFieldLocked('baleWeightKgs') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="number" step="any" disabled={isFieldLocked('baleWeightKgs')} value={form.baleWeightKgs} onChange={(e) => setF('baleWeightKgs', e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Packsheet Weight (kgs)</label>
-              <input type="number" step="any" value={form.packsheetWeightKgs} onChange={(e) => setF('packsheetWeightKgs', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Packsheet Weight (kgs)</span>
+                {isFieldLocked('packsheetWeightKgs') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="number" step="any" disabled={isFieldLocked('packsheetWeightKgs')} value={form.packsheetWeightKgs} onChange={(e) => setF('packsheetWeightKgs', e.target.value)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Batch Code</label>
               <input type="text" value={form.batchCode} onChange={(e) => setF('batchCode', e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Standard Moisture</label>
-              <input type="number" step="any" value={form.standardMoisture} onChange={(e) => setF('standardMoisture', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Standard Moisture</span>
+                {isFieldLocked('standardMoisture') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="number" step="any" disabled={isFieldLocked('standardMoisture')} value={form.standardMoisture} onChange={(e) => setF('standardMoisture', e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>No. of Chatak</label>
-              <input type="number" step="any" value={form.noOfChatak} onChange={(e) => setF('noOfChatak', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>No. of Chatak</span>
+                {isFieldLocked('noOfChatak') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="number" step="any" disabled={isFieldLocked('noOfChatak')} value={form.noOfChatak} onChange={(e) => setF('noOfChatak', e.target.value)} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Chatak Conversion Rate</label>
-              <input type="number" step="any" value={form.chatakConversionRate} onChange={(e) => setF('chatakConversionRate', e.target.value)} className={inputCls} />
+              <label className={`${labelCls} flex items-center gap-1`}>
+                <span>Chatak Conversion Rate</span>
+                {isFieldLocked('chatakConversionRate') && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24]" />}
+              </label>
+              <input type="number" step="any" disabled={isFieldLocked('chatakConversionRate')} value={form.chatakConversionRate} onChange={(e) => setF('chatakConversionRate', e.target.value)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Twist/inch</label>
