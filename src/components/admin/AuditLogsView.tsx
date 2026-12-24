@@ -1,42 +1,129 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Download, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { APP_MODULES, type AuditLogEntry, type LoginHistoryEntry, type SafeUser } from '../../../shared/types.ts';
-import { apiRequest, can, downloadExport, formatDateTime } from '../../lib/api.ts';
-import { btnSecondaryCls, inputCls, StatusLabel } from '../ui/Primitives.tsx';
+import { apiRequest, formatDateTime } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
+import { StatusLabel } from '../ui/Primitives.tsx';
 
-export function AuditLogsView({ user }: { user: SafeUser }) {
+export function AuditLogsView({ user: _user }: { user: SafeUser }) {
   const [tab, setTab] = useState<'audit' | 'login'>('audit');
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loginHistory, setLoginHistory] = useState<LoginHistoryEntry[]>([]);
   const [search, setSearch] = useState('');
   const [moduleFilter, setModuleFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [loading, setLoading] = useState(true);
-
-  const canExport = can(user, 'audit_logs', 'export');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       if (tab === 'audit') {
-        const res = await apiRequest<{ records: AuditLogEntry[] }>(
-          `/api/admin/audit-logs?module=${encodeURIComponent(moduleFilter)}&search=${encodeURIComponent(search)}`
-        );
+        const res = await apiRequest<{ records: AuditLogEntry[] }>('/api/admin/audit-logs?module=all');
         setAuditLogs(res.records);
       } else {
-        const res = await apiRequest<{ records: LoginHistoryEntry[] }>(
-          `/api/admin/login-history?outcome=${encodeURIComponent(outcomeFilter)}`
-        );
+        const res = await apiRequest<{ records: LoginHistoryEntry[] }>('/api/admin/login-history?outcome=all');
         setLoginHistory(res.records);
       }
     } finally {
       setLoading(false);
     }
-  }, [tab, moduleFilter, search, outcomeFilter]);
+  }, [tab]);
+
+  useEffect(() => {
+    setSearch('');
+    setFromDate('');
+    setToDate('');
+  }, [tab]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const moduleOptions = useMemo(
+    () => [
+      { value: 'auth', label: 'Authentication' },
+      ...APP_MODULES.map((m) => ({ value: m.key, label: m.label })),
+    ],
+    []
+  );
+
+  const outcomeOptions = useMemo(
+    () => [
+      { value: 'SUCCESS', label: 'Success' },
+      { value: 'FAILED', label: 'Failed' },
+      { value: 'DUPLICATE_BLOCKED', label: 'Duplicate Blocked' },
+      { value: 'LOCKED', label: 'Locked' },
+      { value: 'LOGOUT', label: 'Logout' },
+      { value: 'TIMEOUT', label: 'Timeout' },
+      { value: 'FORCED_LOGOUT', label: 'Forced Logout' },
+    ],
+    []
+  );
+
+  const filteredAuditLogs = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return auditLogs.filter((l) => {
+      if (moduleFilter !== 'all' && l.module !== moduleFilter) return false;
+      if (!matchesDateRange(l.timestamp, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        l.username.toLowerCase().includes(s) ||
+        l.module.toLowerCase().includes(s) ||
+        l.action.toLowerCase().includes(s) ||
+        l.recordRef.toLowerCase().includes(s) ||
+        l.details.toLowerCase().includes(s) ||
+        l.ipAddress.toLowerCase().includes(s)
+      );
+    });
+  }, [auditLogs, search, moduleFilter, fromDate, toDate]);
+
+  const filteredLoginHistory = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return loginHistory.filter((h) => {
+      if (outcomeFilter !== 'all' && h.outcome !== outcomeFilter) return false;
+      if (!matchesDateRange(h.timestamp, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        h.username.toLowerCase().includes(s) ||
+        h.outcome.toLowerCase().includes(s) ||
+        h.reason.toLowerCase().includes(s) ||
+        h.ipAddress.toLowerCase().includes(s)
+      );
+    });
+  }, [loginHistory, search, outcomeFilter, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    const stamp = todayFileStamp();
+    if (tab === 'audit') {
+      downloadCsv(
+        `velora-audit-logs-${stamp}.csv`,
+        ['Timestamp', 'User', 'Module', 'Action', 'Reference', 'Details', 'IP Address'],
+        filteredAuditLogs.map((l) => [
+          l.timestamp,
+          l.username,
+          l.module,
+          l.action,
+          l.recordRef,
+          l.details,
+          l.ipAddress,
+        ])
+      );
+    } else {
+      downloadCsv(
+        `velora-login-history-${stamp}.csv`,
+        ['Timestamp', 'Username', 'Outcome', 'Reason', 'IP Address'],
+        filteredLoginHistory.map((h) => [
+          h.timestamp,
+          h.username,
+          h.outcome,
+          h.reason,
+          h.ipAddress,
+        ])
+      );
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -49,68 +136,44 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
             Tamper-resistant record of authentication events, duplicate login attempts, RBAC changes, and master data operations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md">
-            <button
-              type="button"
-              onClick={() => setTab('audit')}
-              className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'audit' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
-              }`}
-            >
-              Audit Trail
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('login')}
-              className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
-                tab === 'login' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
-              }`}
-            >
-              Login History
-            </button>
-          </div>
-          {canExport && tab === 'audit' && (
-            <button type="button" onClick={() => downloadExport('audit-logs', 'csv')} className={btnSecondaryCls}>
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-          )}
+        <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md">
+          <button
+            type="button"
+            onClick={() => setTab('audit')}
+            className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
+              tab === 'audit' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
+            }`}
+          >
+            Audit Trail
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('login')}
+            className={`px-3 py-1 text-xs font-medium rounded cursor-pointer ${
+              tab === 'login' ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs' : 'text-[#334155] dark:text-[#CBD5E1]'
+            }`}
+          >
+            Login History
+          </button>
         </div>
       </div>
 
-      {tab === 'audit' ? (
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search user, action, ref, or details..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className={`${inputCls} pl-9`}
-            />
-          </div>
-          <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className={`${inputCls} sm:w-52`}>
-            <option value="all">All Modules</option>
-            <option value="auth">Authentication</option>
-            {APP_MODULES.map((m) => (
-              <option key={m.key} value={m.key}>{m.label}</option>
-            ))}
-          </select>
-        </div>
-      ) : (
-        <select value={outcomeFilter} onChange={(e) => setOutcomeFilter(e.target.value)} className={`${inputCls} max-w-xs`}>
-          <option value="all">All Outcomes</option>
-          <option value="SUCCESS">Success</option>
-          <option value="FAILED">Failed</option>
-          <option value="DUPLICATE_BLOCKED">Duplicate Blocked</option>
-          <option value="LOCKED">Locked</option>
-          <option value="LOGOUT">Logout</option>
-          <option value="TIMEOUT">Timeout</option>
-          <option value="FORCED_LOGOUT">Forced Logout</option>
-        </select>
-      )}
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={tab === 'audit' ? 'Search user, action, ref, details, IP...' : 'Search username, outcome, reason, IP...'}
+        qualityValue={tab === 'audit' ? moduleFilter : outcomeFilter}
+        onQualityChange={tab === 'audit' ? setModuleFilter : setOutcomeFilter}
+        qualityLabel={tab === 'audit' ? 'All Modules' : 'All Outcomes'}
+        qualityOptions={tab === 'audit' ? moduleOptions : outcomeOptions}
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={tab === 'audit' ? filteredAuditLogs.length === 0 : filteredLoginHistory.length === 0}
+        resultCount={tab === 'audit' ? filteredAuditLogs.length : filteredLoginHistory.length}
+      />
 
       <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
@@ -130,10 +193,10 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {loading ? (
                   <tr><td colSpan={7} className="p-8 text-center text-[#334155]">Loading audit trail...</td></tr>
-                ) : auditLogs.length === 0 ? (
-                  <tr><td colSpan={7} className="p-8 text-center text-[#334155]">No audit events match your filter.</td></tr>
+                ) : filteredAuditLogs.length === 0 ? (
+                  <tr><td colSpan={7} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">No audit events match your filter.</td></tr>
                 ) : (
-                  auditLogs.map((l) => (
+                  filteredAuditLogs.map((l) => (
                     <tr key={l.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                       <td className="px-4 py-2.5 font-mono tabular-nums whitespace-nowrap">{formatDateTime(l.timestamp)}</td>
                       <td className="px-4 py-2.5 font-mono font-medium whitespace-nowrap">{l.username}</td>
@@ -161,10 +224,10 @@ export function AuditLogsView({ user }: { user: SafeUser }) {
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {loading ? (
                   <tr><td colSpan={5} className="p-8 text-center text-[#334155]">Loading login history...</td></tr>
-                ) : loginHistory.length === 0 ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-[#334155]">No authentication events recorded.</td></tr>
+                ) : filteredLoginHistory.length === 0 ? (
+                  <tr><td colSpan={5} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">No authentication events match your filter.</td></tr>
                 ) : (
-                  loginHistory.map((h) => (
+                  filteredLoginHistory.map((h) => (
                     <tr key={h.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                       <td className="px-4 py-2.5 font-mono tabular-nums whitespace-nowrap">{formatDateTime(h.timestamp)}</td>
                       <td className="px-4 py-2.5 font-mono font-medium whitespace-nowrap">{h.username}</td>

@@ -3,11 +3,13 @@ import type { ModuleKey, PermissionAction, SafeUser } from '../../shared/types.t
 export class ApiError extends Error {
   status: number;
   code?: string;
-  constructor(message: string, status: number, code?: string) {
+  data?: Record<string, unknown>;
+  constructor(message: string, status: number, code?: string, data?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -58,7 +60,7 @@ export async function apiRequest<T>(
         cb(errMsg);
       }
     }
-    throw new ApiError(errMsg, res.status, code);
+    throw new ApiError(errMsg, res.status, code, data);
   }
 
   return data as T;

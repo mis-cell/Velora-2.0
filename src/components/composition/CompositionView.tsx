@@ -1,12 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
-  Download,
+  Check,
   Edit3,
   Plus,
   Power,
-  Search,
   Trash2,
 } from 'lucide-react';
 import {
@@ -24,17 +23,39 @@ import {
   type CompositionType,
   type SafeUser,
 } from '../../../shared/types.ts';
-import { apiRequest, can, downloadExport, formatNum } from '../../lib/api.ts';
+import { apiRequest, can, formatNum } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar, type FilterOption } from '../ui/ModuleFilterBar.tsx';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
   ConfirmDialog,
-  EmptyState,
   inputCls,
   labelCls,
   SkeletonRows,
   StatusLabel,
 } from '../ui/Primitives.tsx';
+
+function formatBagDim(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '';
+  const n = Number(val);
+  if (Number.isNaN(n) || n === 0) return '';
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+function formatBagInch(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '';
+  const n = Number(val);
+  if (Number.isNaN(n) || n === 0) return '';
+  return n.toFixed(2);
+}
+
+function formatBagOzs(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '';
+  const n = Number(val);
+  if (Number.isNaN(n)) return '';
+  return n.toFixed(4);
+}
 
 interface CompositionResponse {
   type: CompositionType;
@@ -167,6 +188,9 @@ function CompositionDetailManager({
   const [activeCount, setActiveCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingCode, setEditingCode] = useState<number | null>(null);
@@ -184,15 +208,11 @@ function CompositionDetailManager({
   const canCreate = can(user, 'composition', 'create');
   const canEdit = can(user, 'composition', 'edit');
   const canDelete = can(user, 'composition', 'delete');
-  const canExport = can(user, 'composition', 'export');
 
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams();
-      if (search.trim()) qs.set('search', search.trim());
-      if (statusFilter !== 'all') qs.set('status', statusFilter);
-      const res = await apiRequest<CompositionResponse>(`/api/compositions/${type}?${qs.toString()}`);
+      const res = await apiRequest<CompositionResponse>(`/api/compositions/${type}`);
       setRecords(res.records);
       setNextCode(res.nextCode);
       setTotal(res.total);
@@ -202,11 +222,222 @@ function CompositionDetailManager({
     } finally {
       setLoading(false);
     }
-  }, [type, search, statusFilter, onNotify]);
+  }, [type, onNotify]);
+
+  useEffect(() => {
+    setQualityFilter('all');
+    setSearch('');
+    setFromDate('');
+    setToDate('');
+    setStatusFilter('all');
+  }, [type]);
 
   useEffect(() => {
     fetchRecords();
   }, [fetchRecords]);
+
+  const qualityFilterMeta = useMemo((): { label: string; getVal: (r: Record<string, unknown>) => string } => {
+    if (type === 'bag') return { label: 'All Bag Types', getVal: (r) => String(r.bagType ?? '') };
+    if (type === 'fabric') return { label: 'All Qualities', getVal: (r) => String(r.quality ?? '') };
+    if (type === 'packing') return { label: 'All Packing Types', getVal: (r) => String(r.type ?? '') };
+    if (type === 'batch_warp' || type === 'batch_weft') {
+      return { label: 'All Batch Names', getVal: (r) => String(r.batchName ?? '') };
+    }
+    return { label: 'All Counts', getVal: (r) => (r.count !== undefined && r.count !== null ? `Count ${r.count}` : '') };
+  }, [type]);
+
+  const qualityOptions = useMemo<FilterOption[]>(() => {
+    const vals = new Set<string>();
+    for (const r of records) {
+      const v = qualityFilterMeta.getVal(r).trim();
+      if (v) vals.add(v);
+    }
+    return Array.from(vals)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((v) => ({ value: v, label: v }));
+  }, [records, qualityFilterMeta]);
+
+  const filteredRecords = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return records.filter((row) => {
+      const isActive = Boolean(row.isActive);
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'inactive' && isActive) return false;
+      if (qualityFilter !== 'all' && qualityFilterMeta.getVal(row).trim() !== qualityFilter) return false;
+      const dateStr = (row.updatedAt || row.createdAt) as string | undefined;
+      if (!matchesDateRange(dateStr, fromDate, toDate)) return false;
+      if (!q) return true;
+      const haystack = [
+        row.codeNo,
+        row.bagType,
+        row.quality,
+        row.type,
+        row.uom,
+        row.packageForm,
+        row.batchName,
+        row.count,
+        row.cgsLengthCms,
+        row.cgsWidth1Cms,
+        row.gmsPerBag,
+        row.ozsPerBag,
+        row.cgsGsm,
+        row.sliverWeightLbs,
+        Array.isArray(row.items) ? (row.items as BatchLineItem[]).map((it) => it.batch).join(' ') : '',
+      ]
+        .filter((x) => x !== null && x !== undefined)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [records, search, statusFilter, qualityFilter, qualityFilterMeta, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    const stamp = todayFileStamp();
+    if (type === 'bag') {
+      downloadCsv(
+        `velora-unique-bag-composition-${stamp}.csv`,
+        [
+          '#',
+          'Code No.',
+          'CGS Length (cms)',
+          'Type',
+          'CGS Width 1 (cms)',
+          'CGS Width 2 (cms)',
+          'Gms/Bag',
+          'FPS Length (inch)',
+          'FPS Width 1 (inch)',
+          'FPS Width 2 (inch)',
+          'Ozs/Bag',
+          'Status',
+          'Updated At',
+        ],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          formatBagDim(row.cgsLengthCms),
+          row.bagType ?? '',
+          formatBagDim(row.cgsWidth1Cms),
+          formatBagDim(row.cgsWidth2Cms),
+          formatBagDim(row.gmsPerBag),
+          formatBagInch(row.fpsLengthInch),
+          formatBagDim(row.fpsWidth1Inch),
+          formatBagDim(row.fpsWidth2Inch),
+          formatBagOzs(row.ozsPerBag),
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    if (type === 'packing') {
+      downloadCsv(
+        `velora-packing-${stamp}.csv`,
+        ['#', 'Code No.', 'Quantity', 'UOM', 'Type', 'Package', 'Status', 'Updated At'],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          row.quantity,
+          row.uom,
+          row.type,
+          row.packageForm,
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    if (type === 'fabric') {
+      downloadCsv(
+        `velora-fabric-${stamp}.csv`,
+        ['#', 'Code No.', 'Quality', 'CGS Width (cm)', 'Ends', 'Picks', 'GSM', 'Gms/Mtr', 'FPS Width (in)', 'Ozs/Yd', 'Warp %', 'Weft %', 'Status', 'Updated At'],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          row.quality,
+          row.cgsWidth ?? '',
+          row.cgsEnds ?? '',
+          row.cgsPicks ?? '',
+          row.cgsGsm ?? '',
+          row.cgsGmsMtr ?? '',
+          row.fpsWidth ?? '',
+          row.fpsOzsYd ?? '',
+          row.warpPct ?? '',
+          row.weftPct ?? '',
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    if (type === 'batch_warp' || type === 'batch_weft') {
+      downloadCsv(
+        `velora-${type}-${stamp}.csv`,
+        ['#', 'Code No.', 'Count', 'Batch Name', 'Batch Grades', 'Total %', 'Total Jute Reqd.', 'Status', 'Updated At'],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          row.count,
+          row.batchName,
+          Array.isArray(row.items)
+            ? (row.items as BatchLineItem[]).map((it) => `${it.batch} (${it.percentage}% / ${it.juteReqd})`).join('; ')
+            : '',
+          row.totalPercentage ?? '',
+          row.totalJuteReqd ?? '',
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    if (type === 'count_warp' || type === 'count_weft') {
+      downloadCsv(
+        `velora-${type}-${stamp}.csv`,
+        ['#', 'Code No.', 'Count', 'Number of Ply', 'Status', 'Updated At'],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          row.count,
+          row.numberOfPly ?? '',
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    if (type === 'ply') {
+      downloadCsv(
+        `velora-ply-${stamp}.csv`,
+        ['#', 'Code No.', 'Count', 'Ply', 'Status', 'Updated At'],
+        filteredRecords.map((row, idx) => [
+          `${idx + 1}/${filteredRecords.length}`,
+          row.codeNo,
+          row.count,
+          row.ply,
+          row.isActive ? 'Active' : 'Inactive',
+          row.updatedAt ?? row.createdAt ?? '',
+        ])
+      );
+      return;
+    }
+
+    downloadCsv(
+      `velora-${type}-${stamp}.csv`,
+      ['#', 'Code No.', 'Count', 'Sliver Wt (Lbs)', 'Status', 'Updated At'],
+      filteredRecords.map((row, idx) => [
+        `${idx + 1}/${filteredRecords.length}`,
+        row.codeNo,
+        row.count,
+        row.sliverWeightLbs,
+        row.isActive ? 'Active' : 'Inactive',
+        row.updatedAt ?? row.createdAt ?? '',
+      ])
+    );
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -418,14 +649,6 @@ function CompositionDetailManager({
             Code prefix: <span className="font-mono font-semibold text-[#A61C24] dark:text-[#E04F58]">{meta.code}</span> · {activeCount} active of {total} total
           </p>
         </div>
-        {canExport && (
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => downloadExport(`composition:${type}`, 'csv')} className={btnSecondaryCls}>
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Entry / Edit Form */}
@@ -782,258 +1005,408 @@ function CompositionDetailManager({
         </form>
       )}
 
-      {/* Search & Status Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            placeholder={`Search ${meta.shortTitle}...`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={`${inputCls} pl-9`}
-          />
-        </div>
-        <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md self-start">
-          {(['all', 'active', 'inactive'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1 text-xs font-medium rounded transition-colors capitalize cursor-pointer ${
-                statusFilter === st
-                  ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
-                  : 'text-[#334155] dark:text-[#CBD5E1] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Search, Quality Filter, Date Filter, Status & CSV Download */}
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={`Search ${meta.shortTitle}...`}
+        qualityValue={qualityFilter}
+        onQualityChange={setQualityFilter}
+        qualityLabel={qualityFilterMeta.label}
+        qualityOptions={qualityOptions}
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={filteredRecords.length === 0}
+        resultCount={filteredRecords.length}
+        extra={
+          <div className="flex items-center gap-1 p-1 bg-[#EAECEF] dark:bg-[#1E293B] rounded-md">
+            {(['all', 'active', 'inactive'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors capitalize cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-white dark:bg-[#111827] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
+                    : 'text-[#334155] dark:text-[#CBD5E1] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {/* Data Table */}
       <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
-              <tr>
-                <th className="px-3 py-2.5 font-medium whitespace-nowrap">#</th>
-                <th className="px-3 py-2.5 font-medium whitespace-nowrap">Code No.</th>
-                {type === 'packing' && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium text-right">Qty</th>
-                    <th className="px-3 py-2.5 font-medium">UOM</th>
-                    <th className="px-3 py-2.5 font-medium">Type</th>
-                    <th className="px-3 py-2.5 font-medium">Package</th>
-                  </>
-                )}
-                {(type === 'count_warp' || type === 'count_weft') && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium text-right">{type === 'count_warp' ? 'Warp Count' : 'Weft Count'}</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Number of Ply</th>
-                  </>
-                )}
-                {(type === 'finisher_drawing_warp' || type === 'finisher_drawing_weft' || type === 'finisher_card_warp' || type === 'finisher_card_weft') && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium text-right">Count</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Sliver Wt (Lbs)</th>
-                  </>
-                )}
-                {type === 'ply' && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium text-right">Count</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Ply</th>
-                  </>
-                )}
-                {type === 'fabric' && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium">Quality</th>
-                    <th className="px-3 py-2.5 font-medium text-right">CGS W</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Ends/Picks</th>
-                    <th className="px-3 py-2.5 font-medium text-right">GSM</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Gms/Mtr</th>
-                    <th className="px-3 py-2.5 font-medium text-right">FPS W (in)</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Ozs/Yd</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Mix %</th>
-                  </>
-                )}
-                {(type === 'batch_warp' || type === 'batch_weft') && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium text-right">Count</th>
-                    <th className="px-3 py-2.5 font-medium">Batch Name</th>
-                    <th className="px-3 py-2.5 font-medium">Batch</th>
-                    <th className="px-3 py-2.5 font-medium text-right">%</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Jute Reqd.</th>
-                  </>
-                )}
-                {type === 'bag' && (
-                  <>
-                    <th className="px-3 py-2.5 font-medium">Type</th>
-                    <th className="px-3 py-2.5 font-medium text-right">L × W1 (cm)</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Gms/Bag</th>
-                    <th className="px-3 py-2.5 font-medium text-right">L × W1 (in)</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Ozs/Bag</th>
-                  </>
-                )}
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-              {loading ? (
-                <SkeletonRows rows={6} cols={8} />
-              ) : records.length === 0 ? (
+          {type === 'bag' ? (
+            <table className="w-full text-center text-[13px] border-collapse">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#1E293B] dark:text-[#E2E8F0]">
                 <tr>
-                  <td colSpan={12} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
-                    No composition records match your current filter.
-                  </td>
+                  <th rowSpan={2} className="px-3 py-2.5 font-semibold border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap align-bottom">
+                    #
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 font-semibold border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap align-bottom">
+                    Code<br />No.
+                  </th>
+                  <th colSpan={5} className="px-3 py-2 font-semibold border border-[#CBD5E1] dark:border-[#334155] tracking-wide">
+                    CGS
+                  </th>
+                  <th colSpan={4} className="px-3 py-2 font-semibold border border-[#CBD5E1] dark:border-[#334155] tracking-wide">
+                    FPS
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 font-semibold border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap align-bottom">
+                    Edit
+                  </th>
+                  <th rowSpan={2} className="px-3 py-2.5 font-semibold border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap align-bottom">
+                    Activate /<br />Deactivate
+                  </th>
                 </tr>
-              ) : (
-                records.map((row, idx) => {
-                  const id = String(row.id);
-                  const codeNo = Number(row.codeNo);
-                  const isActive = Boolean(row.isActive);
-                  return (
-                    <React.Fragment key={id}>
-                      <tr className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors">
-                        <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">
-                          {idx + 1}/{records.length}
+                <tr>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Length<br />(cms)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Type
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Width 1<br />(cms)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Width 2<br />(cms)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Gms/Bag
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Length<br />(inch)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Width 1<br />(inch)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Width 2<br />(inch)
+                  </th>
+                  <th className="px-3 py-2 font-medium border border-[#CBD5E1] dark:border-[#334155] whitespace-nowrap">
+                    Ozs/Bag
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <SkeletonRows rows={6} cols={13} />
+                ) : filteredRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={13} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1] border border-[#E2E8F0] dark:border-[#1E293B]">
+                      No bag composition records match your current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRecords.map((row, idx) => {
+                    const id = String(row.id);
+                    const codeNo = Number(row.codeNo);
+                    const isActive = Boolean(row.isActive);
+                    return (
+                      <tr
+                        key={id}
+                        className={`hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors ${
+                          idx % 2 === 1 ? 'bg-[#F8FAFC] dark:bg-[#0F172A]/40' : ''
+                        } ${isActive ? '' : 'opacity-60'}`}
+                      >
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1] whitespace-nowrap">
+                          {idx + 1}/{filteredRecords.length}
                         </td>
-                        <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{codeNo}</td>
-                        {type === 'packing' && (
-                          <>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{String(row.quantity)}</td>
-                            <td className="px-3 py-2.5">{String(row.uom)}</td>
-                            <td className="px-3 py-2.5">{String(row.type)}</td>
-                            <td className="px-3 py-2.5">{String(row.packageForm)}</td>
-                          </>
-                        )}
-                        {(type === 'count_warp' || type === 'count_weft') && (
-                          <>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.numberOfPly as number | null)}</td>
-                          </>
-                        )}
-                        {(type === 'finisher_drawing_warp' || type === 'finisher_drawing_weft' || type === 'finisher_card_warp' || type === 'finisher_card_weft') && (
-                          <>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.sliverWeightLbs as number, 2)}</td>
-                          </>
-                        )}
-                        {type === 'ply' && (
-                          <>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.ply as number)}</td>
-                          </>
-                        )}
-                        {type === 'fabric' && (
-                          <>
-                            <td className="px-3 py-2.5 font-medium">{String(row.quality)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsWidth as number | null)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              {row.cgsEnds || row.cgsPicks ? `${formatNum(row.cgsEnds as number | null)}×${formatNum(row.cgsPicks as number | null)}` : '—'}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsGsm as number | null)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsGmsMtr as number | null)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.fpsWidth as number | null)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.fpsOzsYd as number | null)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              {row.warpPct != null || row.weftPct != null ? `${row.warpPct ?? 0}/${row.weftPct ?? 0}` : '—'}
-                            </td>
-                          </>
-                        )}
-                        {(type === 'batch_warp' || type === 'batch_weft') && (
-                          <>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
-                            <td className="px-3 py-2.5 font-medium">{String(row.batchName)}</td>
-                            <td className="px-3 py-2.5">
-                              <div className="space-y-0.5">
-                                {(row.items as BatchLineItem[]).map((it, i) => (
-                                  <div key={i}>{it.batch}</div>
-                                ))}
-                                <div className="font-semibold text-[#334155] dark:text-[#CBD5E1] pt-0.5">Total</div>
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              <div className="space-y-0.5">
-                                {(row.items as BatchLineItem[]).map((it, i) => (
-                                  <div key={i}>{it.percentage}</div>
-                                ))}
-                                <div className="font-semibold pt-0.5">{String(row.totalPercentage)}</div>
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              <div className="space-y-0.5">
-                                {(row.items as BatchLineItem[]).map((it, i) => (
-                                  <div key={i}>{it.juteReqd.toFixed(2)}</div>
-                                ))}
-                                <div className="font-semibold pt-0.5">{Number(row.totalJuteReqd).toFixed(2)}</div>
-                              </div>
-                            </td>
-                          </>
-                        )}
-                        {type === 'bag' && (
-                          <>
-                            <td className="px-3 py-2.5">{String(row.bagType)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              {formatNum(row.cgsLengthCms as number)} × {formatNum(row.cgsWidth1Cms as number)}
-                              {row.cgsWidth2Cms ? ` × ${formatNum(row.cgsWidth2Cms as number)}` : ''}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.gmsPerBag as number)}</td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">
-                              {formatNum(row.fpsLengthInch as number, 3)} × {formatNum(row.fpsWidth1Inch as number, 3)}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.ozsPerBag as number, 4)}</td>
-                          </>
-                        )}
-                        <td className="px-3 py-2.5">
-                          <StatusLabel status={isActive ? 'Active' : 'Inactive'} />
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono font-semibold tabular-nums text-[#0F172A] dark:text-[#F8FAFC]">
+                          {codeNo}
                         </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.cgsLengthCms)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] whitespace-nowrap">
+                          {String(row.bagType)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.cgsWidth1Cms)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.cgsWidth2Cms)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.gmsPerBag)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagInch(row.fpsLengthInch)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.fpsWidth1Inch)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagDim(row.fpsWidth2Inch)}
+                        </td>
+                        <td className="px-3 py-2.5 border border-[#E2E8F0] dark:border-[#1E293B] font-mono tabular-nums">
+                          {formatBagOzs(row.ozsPerBag)}
+                        </td>
+                        <td className="px-3 py-2 border border-[#E2E8F0] dark:border-[#1E293B] whitespace-nowrap">
+                          <div className="inline-flex items-center justify-center gap-1.5">
                             {canEdit && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleEditRow(row)}
-                                  className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
-                                  title="Edit"
-                                  aria-label={`Edit code ${codeNo}`}
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleActive(id)}
-                                  className={`p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer ${isActive ? 'text-[#15803D] dark:text-[#4ADE80]' : 'text-[#64748B]'}`}
-                                  title={isActive ? 'Deactivate' : 'Activate'}
-                                  aria-label={isActive ? `Deactivate code ${codeNo}` : `Activate code ${codeNo}`}
-                                >
-                                  <Power className="w-3.5 h-3.5" />
-                                </button>
-                              </>
+                              <button
+                                type="button"
+                                onClick={() => handleEditRow(row)}
+                                className="w-7 h-7 inline-flex items-center justify-center rounded border border-[#EA580C]/75 text-[#EA580C] dark:border-[#FB923C]/70 dark:text-[#FB923C] hover:bg-[#FFF7ED] dark:hover:bg-[#7C2D12]/30 transition-colors cursor-pointer"
+                                title="Edit"
+                                aria-label={`Edit bag code ${codeNo}`}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
                             )}
                             {canDelete && (
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget({ id, codeNo })}
-                                className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
+                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] transition-colors cursor-pointer"
                                 title="Delete"
-                                aria-label={`Delete code ${codeNo}`}
+                                aria-label={`Delete bag code ${codeNo}`}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>
                         </td>
+                        <td className="px-3 py-2 border border-[#E2E8F0] dark:border-[#1E293B]">
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleActive(id)}
+                              className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-white transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#15803D] hover:bg-[#166534] dark:bg-[#16A34A] dark:hover:bg-[#15803D]'
+                                  : 'bg-[#64748B] hover:bg-[#475569]'
+                              }`}
+                              title={isActive ? 'Active — click to deactivate' : 'Inactive — click to activate'}
+                              aria-label={isActive ? `Deactivate code ${codeNo}` : `Activate code ${codeNo}`}
+                            >
+                              <Check className="w-4 h-4 stroke-[2.75]" />
+                            </button>
+                          ) : (
+                            <span
+                              className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-white ${
+                                isActive ? 'bg-[#15803D]' : 'bg-[#64748B]'
+                              }`}
+                              title={isActive ? 'Active' : 'Inactive'}
+                            >
+                              <Check className="w-4 h-4 stroke-[2.75]" />
+                            </span>
+                          )}
+                        </td>
                       </tr>
-                    </React.Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium whitespace-nowrap">#</th>
+                  <th className="px-3 py-2.5 font-medium whitespace-nowrap">Code No.</th>
+                  {type === 'packing' && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium text-right">Qty</th>
+                      <th className="px-3 py-2.5 font-medium">UOM</th>
+                      <th className="px-3 py-2.5 font-medium">Type</th>
+                      <th className="px-3 py-2.5 font-medium">Package</th>
+                    </>
+                  )}
+                  {(type === 'count_warp' || type === 'count_weft') && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium text-right">{type === 'count_warp' ? 'Warp Count' : 'Weft Count'}</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Number of Ply</th>
+                    </>
+                  )}
+                  {(type === 'finisher_drawing_warp' || type === 'finisher_drawing_weft' || type === 'finisher_card_warp' || type === 'finisher_card_weft') && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium text-right">Count</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Sliver Wt (Lbs)</th>
+                    </>
+                  )}
+                  {type === 'ply' && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium text-right">Count</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Ply</th>
+                    </>
+                  )}
+                  {type === 'fabric' && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium">Quality</th>
+                      <th className="px-3 py-2.5 font-medium text-right">CGS W</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Ends/Picks</th>
+                      <th className="px-3 py-2.5 font-medium text-right">GSM</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Gms/Mtr</th>
+                      <th className="px-3 py-2.5 font-medium text-right">FPS W (in)</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Ozs/Yd</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Mix %</th>
+                    </>
+                  )}
+                  {(type === 'batch_warp' || type === 'batch_weft') && (
+                    <>
+                      <th className="px-3 py-2.5 font-medium text-right">Count</th>
+                      <th className="px-3 py-2.5 font-medium">Batch Name</th>
+                      <th className="px-3 py-2.5 font-medium">Batch</th>
+                      <th className="px-3 py-2.5 font-medium text-right">%</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Jute Reqd.</th>
+                    </>
+                  )}
+                  <th className="px-3 py-2.5 font-medium">Status</th>
+                  <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                {loading ? (
+                  <SkeletonRows rows={6} cols={8} />
+                ) : filteredRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
+                      No composition records match your current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRecords.map((row, idx) => {
+                    const id = String(row.id);
+                    const codeNo = Number(row.codeNo);
+                    const isActive = Boolean(row.isActive);
+                    return (
+                      <React.Fragment key={id}>
+                        <tr className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] transition-colors">
+                          <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">
+                            {idx + 1}/{filteredRecords.length}
+                          </td>
+                          <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{codeNo}</td>
+                          {type === 'packing' && (
+                            <>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{String(row.quantity)}</td>
+                              <td className="px-3 py-2.5">{String(row.uom)}</td>
+                              <td className="px-3 py-2.5">{String(row.type)}</td>
+                              <td className="px-3 py-2.5">{String(row.packageForm)}</td>
+                            </>
+                          )}
+                          {(type === 'count_warp' || type === 'count_weft') && (
+                            <>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.numberOfPly as number | null)}</td>
+                            </>
+                          )}
+                          {(type === 'finisher_drawing_warp' || type === 'finisher_drawing_weft' || type === 'finisher_card_warp' || type === 'finisher_card_weft') && (
+                            <>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.sliverWeightLbs as number, 2)}</td>
+                            </>
+                          )}
+                          {type === 'ply' && (
+                            <>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.ply as number)}</td>
+                            </>
+                          )}
+                          {type === 'fabric' && (
+                            <>
+                              <td className="px-3 py-2.5 font-medium">{String(row.quality)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsWidth as number | null)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">
+                                {row.cgsEnds || row.cgsPicks ? `${formatNum(row.cgsEnds as number | null)}×${formatNum(row.cgsPicks as number | null)}` : '—'}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsGsm as number | null)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.cgsGmsMtr as number | null)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.fpsWidth as number | null)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.fpsOzsYd as number | null)}</td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">
+                                {row.warpPct != null || row.weftPct != null ? `${row.warpPct ?? 0}/${row.weftPct ?? 0}` : '—'}
+                              </td>
+                            </>
+                          )}
+                          {(type === 'batch_warp' || type === 'batch_weft') && (
+                            <>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(row.count as number)}</td>
+                              <td className="px-3 py-2.5 font-medium">{String(row.batchName)}</td>
+                              <td className="px-3 py-2.5">
+                                <div className="space-y-0.5">
+                                  {(row.items as BatchLineItem[]).map((it, i) => (
+                                    <div key={i}>{it.batch}</div>
+                                  ))}
+                                  <div className="font-semibold text-[#334155] dark:text-[#CBD5E1] pt-0.5">Total</div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">
+                                <div className="space-y-0.5">
+                                  {(row.items as BatchLineItem[]).map((it, i) => (
+                                    <div key={i}>{it.percentage}</div>
+                                  ))}
+                                  <div className="font-semibold pt-0.5">{String(row.totalPercentage)}</div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 font-mono tabular-nums text-right">
+                                <div className="space-y-0.5">
+                                  {(row.items as BatchLineItem[]).map((it, i) => (
+                                    <div key={i}>{it.juteReqd.toFixed(2)}</div>
+                                  ))}
+                                  <div className="font-semibold pt-0.5">{Number(row.totalJuteReqd).toFixed(2)}</div>
+                                </div>
+                              </td>
+                            </>
+                          )}
+                          <td className="px-3 py-2.5">
+                            <StatusLabel status={isActive ? 'Active' : 'Inactive'} />
+                          </td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditRow(row)}
+                                    className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
+                                    title="Edit"
+                                    aria-label={`Edit code ${codeNo}`}
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleActive(id)}
+                                    className={`p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer ${isActive ? 'text-[#15803D] dark:text-[#4ADE80]' : 'text-[#64748B]'}`}
+                                    title={isActive ? 'Deactivate' : 'Activate'}
+                                    aria-label={isActive ? `Deactivate code ${codeNo}` : `Activate code ${codeNo}`}
+                                  >
+                                    <Power className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget({ id, codeNo })}
+                                  className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
+                                  title="Delete"
+                                  aria-label={`Delete code ${codeNo}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 

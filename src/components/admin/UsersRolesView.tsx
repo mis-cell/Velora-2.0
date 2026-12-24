@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyRound, Plus, Shield, Trash2, UserCog } from 'lucide-react';
 import {
   APP_MODULES,
@@ -13,6 +13,8 @@ import {
   type UserPermissionOverrides,
 } from '../../../shared/types.ts';
 import { apiRequest, can, formatDateTime } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
@@ -45,6 +47,10 @@ export function UsersRolesView({
   const [users, setUsers] = useState<SafeUser[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   // User modals
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -278,6 +284,79 @@ export function UsersRolesView({
     });
   };
 
+  useEffect(() => {
+    setSearch('');
+    setCategoryFilter('all');
+    setFromDate('');
+    setToDate('');
+  }, [tab]);
+
+  const roleFilterOptions = useMemo(
+    () => roles.map((r) => ({ value: r.id, label: r.name })),
+    [roles]
+  );
+
+  const filteredUsers = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (categoryFilter !== 'all' && !u.roleIds.includes(categoryFilter)) return false;
+      if (!matchesDateRange(u.lastLoginAt || u.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        u.username.toLowerCase().includes(s) ||
+        u.fullName.toLowerCase().includes(s) ||
+        u.email.toLowerCase().includes(s) ||
+        u.department.toLowerCase().includes(s) ||
+        u.roles.some((r) => r.name.toLowerCase().includes(s))
+      );
+    });
+  }, [users, search, categoryFilter, fromDate, toDate]);
+
+  const filteredRoles = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return roles.filter((r) => {
+      if (categoryFilter === 'system' && !r.isSystem) return false;
+      if (categoryFilter === 'custom' && r.isSystem) return false;
+      if (!matchesDateRange(r.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        r.name.toLowerCase().includes(s) ||
+        r.description.toLowerCase().includes(s)
+      );
+    });
+  }, [roles, search, categoryFilter, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    const stamp = todayFileStamp();
+    if (tab === 'users') {
+      downloadCsv(
+        `velora-users-${stamp}.csv`,
+        ['Username', 'Full Name', 'Email', 'Department', 'Roles', 'Status', 'Last Login', 'Created At'],
+        filteredUsers.map((u) => [
+          u.username,
+          u.fullName,
+          u.email,
+          u.department,
+          u.roles.map((r) => r.name).join('; '),
+          u.status,
+          u.lastLoginAt || '',
+          u.createdAt,
+        ])
+      );
+    } else {
+      downloadCsv(
+        `velora-roles-${stamp}.csv`,
+        ['Role Name', 'Type', 'Description', 'Created At'],
+        filteredRoles.map((r) => [
+          r.name,
+          r.isSystem ? 'System' : 'Custom',
+          r.description,
+          r.createdAt,
+        ])
+      );
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -323,6 +402,30 @@ export function UsersRolesView({
         </div>
       </div>
 
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={tab === 'users' ? 'Search username, name, email, department...' : 'Search role name or description...'}
+        qualityValue={categoryFilter}
+        onQualityChange={setCategoryFilter}
+        qualityLabel={tab === 'users' ? 'All Roles' : 'All Role Types'}
+        qualityOptions={
+          tab === 'users'
+            ? roleFilterOptions
+            : [
+                { value: 'system', label: 'System Roles' },
+                { value: 'custom', label: 'Custom Roles' },
+              ]
+        }
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={tab === 'users' ? filteredUsers.length === 0 : filteredRoles.length === 0}
+        resultCount={tab === 'users' ? filteredUsers.length : filteredRoles.length}
+      />
+
       {loading ? (
         <div className="py-12 text-center text-xs text-[#334155]">Loading access control records...</div>
       ) : tab === 'users' ? (
@@ -342,80 +445,88 @@ export function UsersRolesView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
-                    <td className="px-4 py-3 font-mono font-semibold whitespace-nowrap">{u.username}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{u.fullName}</td>
-                    <td className="px-4 py-3 text-[#334155] dark:text-[#CBD5E1]">{u.email}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{u.department}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{u.roles.map((r) => r.name).join(', ')}</td>
-                    <td className="px-4 py-3"><StatusLabel status={u.status} /></td>
-                    <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap text-[#334155] dark:text-[#CBD5E1]">
-                      {formatDateTime(u.lastLoginAt)}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => openEditUser(u)}
-                            className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
-                            title="Edit user"
-                            aria-label={`Edit ${u.username}`}
-                          >
-                            <UserCog className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canManage && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOverrideTarget(u);
-                                setOverrideDraft(JSON.parse(JSON.stringify(u.permissionOverrides || {})));
-                              }}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
-                              title="Permission overrides"
-                              aria-label={`Overrides for ${u.username}`}
-                            >
-                              <Shield className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTarget(u);
-                                setResetPassword('');
-                              }}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
-                              title="Reset password"
-                              aria-label={`Reset password for ${u.username}`}
-                            >
-                              <KeyRound className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                        {canDelete && u.id !== currentUser.id && (
-                          <button
-                            type="button"
-                            onClick={() => setArchiveTarget(u)}
-                            className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] cursor-pointer"
-                            title="Archive user"
-                            aria-label={`Archive ${u.username}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
+                      No users match your current filter.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredUsers.map((u) => (
+                    <tr key={u.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
+                      <td className="px-4 py-3 font-mono font-semibold whitespace-nowrap">{u.username}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{u.fullName}</td>
+                      <td className="px-4 py-3 text-[#334155] dark:text-[#CBD5E1]">{u.email}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{u.department}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{u.roles.map((r) => r.name).join(', ')}</td>
+                      <td className="px-4 py-3"><StatusLabel status={u.status} /></td>
+                      <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap text-[#334155] dark:text-[#CBD5E1]">
+                        {formatDateTime(u.lastLoginAt)}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEditUser(u)}
+                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
+                              title="Edit user"
+                              aria-label={`Edit ${u.username}`}
+                            >
+                              <UserCog className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canManage && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOverrideTarget(u);
+                                  setOverrideDraft(JSON.parse(JSON.stringify(u.permissionOverrides || {})));
+                                }}
+                                className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
+                                title="Permission overrides"
+                                aria-label={`Overrides for ${u.username}`}
+                              >
+                                <Shield className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setResetTarget(u);
+                                  setResetPassword('');
+                                }}
+                                className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] cursor-pointer"
+                                title="Reset password"
+                                aria-label={`Reset password for ${u.username}`}
+                              >
+                                <KeyRound className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                          {canDelete && u.id !== currentUser.id && (
+                            <button
+                              type="button"
+                              onClick={() => setArchiveTarget(u)}
+                              className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] cursor-pointer"
+                              title="Archive user"
+                              aria-label={`Archive ${u.username}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {roles.map((r) => (
+          {filteredRoles.map((r) => (
             <div
               key={r.id}
               className="p-5 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg flex flex-col justify-between gap-4"

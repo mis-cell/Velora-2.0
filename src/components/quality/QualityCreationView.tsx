@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Edit3, RefreshCw, Search, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Edit3, RefreshCw, Trash2 } from 'lucide-react';
 import {
   END_PRODUCTS,
   QUALITY_GROUPS,
@@ -8,15 +8,31 @@ import {
   type QualityRecord,
   type SafeUser,
 } from '../../../shared/types.ts';
-import { apiRequest, can } from '../../lib/api.ts';
+import { ApiError, apiRequest, can } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import {
   btnPrimaryCls,
   btnSecondaryCls,
   ConfirmDialog,
   inputCls,
   labelCls,
+  Modal,
   StatusLabel,
 } from '../ui/Primitives.tsx';
+
+interface DuplicateModalState {
+  reason: string;
+  existing: {
+    id: string;
+    qualityCode: number;
+    qualityGroup: string;
+    qualityNameCgs: string;
+    endProduct: string;
+    hsnCode: string;
+    status: string;
+  };
+}
 
 type PickerTab = {
   key: keyof Pick<
@@ -115,6 +131,10 @@ export function QualityCreationView({
   const [matchedQualities, setMatchedQualities] = useState<QualityRecord[]>([]);
   const [qualityList, setQualityList] = useState<QualityRecord[]>([]);
   const [listSearch, setListSearch] = useState('');
+  const [listQualityFilter, setListQualityFilter] = useState('all');
+  const [listFromDate, setListFromDate] = useState('');
+  const [listToDate, setListToDate] = useState('');
+  const [duplicateAlert, setDuplicateAlert] = useState<DuplicateModalState | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<QualityRecord | null>(null);
 
@@ -126,7 +146,7 @@ export function QualityCreationView({
     try {
       const [nc, qRes] = await Promise.all([
         apiRequest<{ nextCode: number }>('/api/qualities/next-code'),
-        apiRequest<{ records: QualityRecord[] }>(`/api/qualities?pageSize=100&search=${encodeURIComponent(listSearch)}`),
+        apiRequest<{ records: QualityRecord[] }>('/api/qualities?pageSize=500'),
       ]);
       setNextCode(nc.nextCode);
       if (!editingId) {
@@ -136,11 +156,56 @@ export function QualityCreationView({
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Failed to load qualities.');
     }
-  }, [listSearch, editingId, onNotify]);
+  }, [editingId, onNotify]);
 
   useEffect(() => {
     loadMeta();
   }, [loadMeta]);
+
+  const qualityFilterOptions = useMemo(() => {
+    const groups = new Set<string>(QUALITY_GROUPS);
+    for (const q of qualityList) {
+      if (q.qualityGroup) groups.add(q.qualityGroup);
+    }
+    return Array.from(groups).sort().map((g) => ({ value: g, label: g }));
+  }, [qualityList]);
+
+  const filteredQualityList = useMemo(() => {
+    const s = listSearch.trim().toLowerCase();
+    return qualityList.filter((q) => {
+      if (listQualityFilter !== 'all' && q.qualityGroup !== listQualityFilter) return false;
+      if (!matchesDateRange(q.effectiveFrom || q.createdAt, listFromDate, listToDate)) return false;
+      if (!s) return true;
+      return (
+        String(q.qualityCode).includes(s) ||
+        (q.oldQualityCode || '').toLowerCase().includes(s) ||
+        q.qualityGroup.toLowerCase().includes(s) ||
+        q.qualityNameCgs.toLowerCase().includes(s) ||
+        q.qualityNameFps.toLowerCase().includes(s) ||
+        q.endProduct.toLowerCase().includes(s) ||
+        q.hsnCode.toLowerCase().includes(s) ||
+        q.status.toLowerCase().includes(s)
+      );
+    });
+  }, [qualityList, listSearch, listQualityFilter, listFromDate, listToDate]);
+
+  const handleDownloadCsv = () => {
+    downloadCsv(
+      `velora-qualities-${todayFileStamp()}.csv`,
+      ['Old Code', 'New Code', 'End Product', 'Quality Group', 'Quality Name (CGS)', 'Quality Name (FPS)', 'HSN Code', 'Effective From', 'Status'],
+      filteredQualityList.map((q) => [
+        q.oldQualityCode || '',
+        q.qualityCode,
+        q.endProduct,
+        q.qualityGroup,
+        q.qualityNameCgs,
+        q.qualityNameFps,
+        q.hsnCode,
+        q.effectiveFrom || '',
+        q.status,
+      ])
+    );
+  };
 
   useEffect(() => {
     apiRequest<{ records: Record<string, unknown>[] }>(`/api/compositions/${activeTab.compType}?status=active`)
@@ -239,6 +304,45 @@ export function QualityCreationView({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Instant client-side duplicate check (also enforced server-side with HTTP 409)
+    const normName = form.qualityNameCgs.trim().toLowerCase();
+    const nameDup = qualityList.find(
+      (q) => q.id !== editingId && normName && q.qualityNameCgs.trim().toLowerCase() === normName
+    );
+    if (nameDup) {
+      setDuplicateAlert({
+        reason: `A quality with the name "${nameDup.qualityNameCgs}" already exists (Code ${nameDup.qualityCode}).`,
+        existing: {
+          id: nameDup.id,
+          qualityCode: nameDup.qualityCode,
+          qualityGroup: nameDup.qualityGroup,
+          qualityNameCgs: nameDup.qualityNameCgs,
+          endProduct: nameDup.endProduct,
+          hsnCode: nameDup.hsnCode,
+          status: nameDup.status,
+        },
+      });
+      return;
+    }
+
+    const compDup = matchedQualities.find((q) => q.id !== editingId);
+    if (compDup) {
+      setDuplicateAlert({
+        reason: `A quality with the exact same composition combination already exists (Code ${compDup.qualityCode}).`,
+        existing: {
+          id: compDup.id,
+          qualityCode: compDup.qualityCode,
+          qualityGroup: compDup.qualityGroup,
+          qualityNameCgs: compDup.qualityNameCgs,
+          endProduct: compDup.endProduct,
+          hsnCode: compDup.hsnCode,
+          status: compDup.status,
+        },
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       if (editingId) {
@@ -257,6 +361,16 @@ export function QualityCreationView({
       handleRefresh();
       await loadMeta();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.data?.duplicate) {
+        const ex = err.data.existingQuality as DuplicateModalState['existing'] | undefined;
+        if (ex) {
+          setDuplicateAlert({
+            reason: typeof err.data.reason === 'string' ? err.data.reason : err.message,
+            existing: ex,
+          });
+          return;
+        }
+      }
       onNotify('error', err instanceof Error ? err.message : 'Unable to save quality.');
     } finally {
       setSaving(false);
@@ -610,74 +724,156 @@ export function QualityCreationView({
           </section>
 
           {/* Quality List */}
-          <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Quality List</h2>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search By Quality Code/Name/Group"
-                  value={listSearch}
-                  onChange={(e) => setListSearch(e.target.value)}
-                  className={`${inputCls} pl-8 py-1.5 text-xs`}
-                />
-              </div>
-            </div>
-            <div className="overflow-x-auto max-h-[560px]">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Old</th>
-                    <th className="px-3 py-2 font-medium">New</th>
-                    <th className="px-3 py-2 font-medium">Group</th>
-                    <th className="px-3 py-2 font-medium">Name</th>
-                    <th className="px-3 py-2 font-medium">HSNC</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
-                    <th className="px-3 py-2 font-medium text-right">Edit</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                  {qualityList.map((q) => (
-                    <tr key={q.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
-                      <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">{q.oldQualityCode || '—'}</td>
-                      <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
-                      <td className="px-3 py-2.5 max-w-[200px] truncate" title={q.qualityNameCgs}>{q.qualityNameCgs}</td>
-                      <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
-                      <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => handleEditQuality(q)}
-                              className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
-                              aria-label={`Edit quality ${q.qualityCode}`}
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(q)}
-                              className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
-                              aria-label={`Delete quality ${q.qualityCode}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Quality List</h2>
+            <ModuleFilterBar
+              search={listSearch}
+              onSearchChange={setListSearch}
+              searchPlaceholder="Search quality code, name, group, HSN..."
+              qualityValue={listQualityFilter}
+              onQualityChange={setListQualityFilter}
+              qualityLabel="All Quality Groups"
+              qualityOptions={qualityFilterOptions}
+              fromDate={listFromDate}
+              onFromDateChange={setListFromDate}
+              toDate={listToDate}
+              onToDateChange={setListToDate}
+              onDownloadCsv={handleDownloadCsv}
+              csvDisabled={filteredQualityList.length === 0}
+              resultCount={filteredQualityList.length}
+            />
+            <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+              <div className="overflow-x-auto max-h-[560px]">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Old</th>
+                      <th className="px-3 py-2 font-medium">New</th>
+                      <th className="px-3 py-2 font-medium">Group</th>
+                      <th className="px-3 py-2 font-medium">Name</th>
+                      <th className="px-3 py-2 font-medium">HSNC</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                      <th className="px-3 py-2 font-medium text-right">Edit</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                    {filteredQualityList.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
+                          No qualities match your current filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredQualityList.map((q) => (
+                        <tr key={q.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
+                          <td className="px-3 py-2.5 font-mono tabular-nums text-[#334155] dark:text-[#CBD5E1]">{q.oldQualityCode || '—'}</td>
+                          <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
+                          <td className="px-3 py-2.5 max-w-[200px] truncate" title={q.qualityNameCgs}>{q.qualityNameCgs}</td>
+                          <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
+                          <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditQuality(q)}
+                                  className="p-1.5 rounded hover:bg-[#EAECEF] dark:hover:bg-[#243041] text-[#374151] dark:text-[#CBD5E1] cursor-pointer"
+                                  aria-label={`Edit quality ${q.qualityCode}`}
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(q)}
+                                  className="p-1.5 rounded hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]/50 text-[#B91C1C] dark:text-[#F87171] cursor-pointer"
+                                  aria-label={`Delete quality ${q.qualityCode}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
         </div>
       </div>
+
+      {/* Duplicate Quality Popup Modal */}
+      <Modal
+        open={Boolean(duplicateAlert)}
+        onClose={() => setDuplicateAlert(null)}
+        title="Quality Already Exists"
+        size="sm"
+      >
+        {duplicateAlert && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FBBF24]" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                  This quality already exists.
+                </p>
+                <p className="text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
+                  {duplicateAlert.reason}
+                </p>
+              </div>
+            </div>
+            <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#CBD5E1] dark:border-[#243041] rounded-md text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[#475569] dark:text-[#94A3B8]">Quality Code</span>
+                <span className="font-mono font-semibold">{duplicateAlert.existing.qualityCode}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#475569] dark:text-[#94A3B8]">Group</span>
+                <span className="font-medium">{duplicateAlert.existing.qualityGroup}</span>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <span className="text-[#475569] dark:text-[#94A3B8] shrink-0">Quality Name</span>
+                <span className="font-medium text-right">{duplicateAlert.existing.qualityNameCgs}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#475569] dark:text-[#94A3B8]">End Product / HSN</span>
+                <span className="font-mono">{duplicateAlert.existing.endProduct} / {duplicateAlert.existing.hsnCode}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#475569] dark:text-[#94A3B8]">Status</span>
+                <StatusLabel status={duplicateAlert.existing.status} />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const existingFull = qualityList.find((q) => q.id === duplicateAlert.existing.id);
+                    setDuplicateAlert(null);
+                    if (existingFull) handleEditQuality(existingFull);
+                  }}
+                  className={btnSecondaryCls}
+                >
+                  Load Existing
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDuplicateAlert(null)}
+                className={btnPrimaryCls}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

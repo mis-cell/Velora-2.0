@@ -976,7 +976,7 @@ app.get('/api/qualities', requireAuth, (req: AuthedRequest, res) => {
   const status = String(req.query.status || 'all');
   const endProduct = String(req.query.endProduct || 'all');
   const page = Math.max(1, Number(req.query.page || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize || 50)));
+  const pageSize = Math.min(500, Math.max(1, Number(req.query.pageSize || 50)));
 
   const filtered = store.getSnapshot().qualities.filter((q) => {
     if (status !== 'all' && q.status !== status) return false;
@@ -1021,6 +1021,55 @@ app.get('/api/qualities/:id', requireAuth, (req: AuthedRequest, res) => {
   res.json(store.buildQualityDetail(q));
 });
 
+const ZERO_COMPOSITION_SIG = 'P0-F0-WAS0-WFS0-T0-WAD0-WFD0-WAF0-WFF0-WAB0-WFB0-B0';
+
+function findDuplicateQuality(
+  qualities: QualityRecord[],
+  data: {
+    qualityNameCgs: string;
+    pCode: number;
+    fCode: number;
+    wasCode: number;
+    wfsCode: number;
+    tCode: number;
+    wadCode: number;
+    wfdCode: number;
+    wafCode: number;
+    wffCode: number;
+    wabCode: number;
+    wfbCode: number;
+    bCode: number;
+  },
+  excludeId?: string
+): { existing: QualityRecord; reason: string } | null {
+  const normName = data.qualityNameCgs.trim().toLowerCase();
+  const sig = buildCompositionSignature(data);
+
+  for (const q of qualities) {
+    if (excludeId && q.id === excludeId) continue;
+    if (normName && q.qualityNameCgs.trim().toLowerCase() === normName) {
+      return {
+        existing: q,
+        reason: `A quality with the name "${q.qualityNameCgs}" already exists (Code ${q.qualityCode}).`,
+      };
+    }
+  }
+
+  if (sig !== ZERO_COMPOSITION_SIG) {
+    for (const q of qualities) {
+      if (excludeId && q.id === excludeId) continue;
+      if (buildCompositionSignature(q) === sig) {
+        return {
+          existing: q,
+          reason: `A quality with the exact same composition combination (${sig}) already exists (Code ${q.qualityCode}).`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 app.post('/api/qualities', csrfProtect, requireAuth, requirePermission('quality_creation', 'create'), async (req: AuthedRequest, res) => {
   const parsed = qualitySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1031,9 +1080,14 @@ app.post('/api/qualities', csrfProtect, requireAuth, requirePermission('quality_
   const ip = getClientIp(req);
   const now = new Date().toISOString();
 
-  const record = await store.withTransaction((db) => {
-    const qualityCode = store.getNextQualityCode();
+  const result = await store.withTransaction((db) => {
     const d = parsed.data;
+    const dup = findDuplicateQuality(db.qualities, d);
+    if (dup) {
+      return { duplicate: dup } as const;
+    }
+
+    const qualityCode = store.getNextQualityCode();
     const rec: QualityRecord = {
       id: crypto.randomUUID(),
       qualityCode,
@@ -1091,10 +1145,30 @@ app.post('/api/qualities', csrfProtect, requireAuth, requirePermission('quality_
     };
     db.qualities.unshift(rec);
     store.appendAuditInternal(req.authUser!.id, actor, 'quality_creation', 'CREATE', String(qualityCode), `Created quality ${qualityCode} (${rec.endProduct}) — sent for approval`, ip);
-    return rec;
+    return { record: rec } as const;
   });
 
-  res.status(201).json({ record });
+  if ('duplicate' in result && result.duplicate) {
+    const q = result.duplicate.existing;
+    res.status(409).json({
+      error: 'This quality already exists.',
+      code: 'DUPLICATE_QUALITY',
+      duplicate: true,
+      reason: result.duplicate.reason,
+      existingQuality: {
+        id: q.id,
+        qualityCode: q.qualityCode,
+        qualityGroup: q.qualityGroup,
+        qualityNameCgs: q.qualityNameCgs,
+        endProduct: q.endProduct,
+        hsnCode: q.hsnCode,
+        status: q.status,
+      },
+    });
+    return;
+  }
+
+  res.status(201).json({ record: result.record });
 });
 
 app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quality_creation', 'edit'), async (req: AuthedRequest, res) => {
@@ -1107,10 +1181,15 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
   const ip = getClientIp(req);
   const now = new Date().toISOString();
 
-  const updated = await store.withTransaction((db) => {
+  const result = await store.withTransaction((db) => {
     const rec = db.qualities.find((q) => q.id === req.params.id);
-    if (!rec) return null;
+    if (!rec) return { notFound: true } as const;
     const d = parsed.data;
+    const dup = findDuplicateQuality(db.qualities, d, rec.id);
+    if (dup) {
+      return { duplicate: dup } as const;
+    }
+
     Object.assign(rec, {
       oldQualityCode: d.oldQualityCode,
       endProduct: d.endProduct,
@@ -1157,14 +1236,33 @@ app.put('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quali
       updatedBy: actor,
     });
     store.appendAuditInternal(req.authUser!.id, actor, 'quality_creation', 'UPDATE', String(rec.qualityCode), `Updated quality ${rec.qualityCode}`, ip);
-    return rec;
+    return { record: rec } as const;
   });
 
-  if (!updated) {
+  if ('notFound' in result && result.notFound) {
     res.status(404).json({ error: 'Quality record not found.' });
     return;
   }
-  res.json({ record: updated });
+  if ('duplicate' in result && result.duplicate) {
+    const q = result.duplicate.existing;
+    res.status(409).json({
+      error: 'This quality already exists.',
+      code: 'DUPLICATE_QUALITY',
+      duplicate: true,
+      reason: result.duplicate.reason,
+      existingQuality: {
+        id: q.id,
+        qualityCode: q.qualityCode,
+        qualityGroup: q.qualityGroup,
+        qualityNameCgs: q.qualityNameCgs,
+        endProduct: q.endProduct,
+        hsnCode: q.hsnCode,
+        status: q.status,
+      },
+    });
+    return;
+  }
+  res.json({ record: result.record });
 });
 
 app.delete('/api/qualities/:id', csrfProtect, requireAuth, requirePermission('quality_creation', 'delete'), async (req: AuthedRequest, res) => {

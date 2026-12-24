@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import type { CompositionSummaryItem, QualityRecord, SafeUser } from '../../../shared/types.ts';
 import { apiRequest, can, downloadExport, formatDateTime, formatNum } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import { btnPrimaryCls, btnSecondaryCls, StatusLabel } from '../ui/Primitives.tsx';
 
 interface ReportSummary {
@@ -16,6 +18,10 @@ export function ReportsView({ user }: { user: SafeUser }) {
   const [data, setData] = useState<ReportSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   useEffect(() => {
     apiRequest<ReportSummary>('/api/reports/summary')
@@ -23,6 +29,51 @@ export function ReportsView({ user }: { user: SafeUser }) {
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load reports.'))
       .finally(() => setLoading(false));
   }, []);
+
+  const qualityOptions = useMemo(() => {
+    const groups = new Set<string>();
+    for (const q of data?.qualities ?? []) {
+      if (q.qualityGroup) groups.add(q.qualityGroup);
+    }
+    return Array.from(groups).sort().map((g) => ({ value: g, label: g }));
+  }, [data]);
+
+  const filteredQualities = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return (data?.qualities ?? []).filter((q) => {
+      if (qualityFilter !== 'all' && q.qualityGroup !== qualityFilter) return false;
+      if (!matchesDateRange(q.effectiveFrom || q.updatedAt || q.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        String(q.qualityCode).includes(s) ||
+        q.endProduct.toLowerCase().includes(s) ||
+        q.qualityGroup.toLowerCase().includes(s) ||
+        q.qualityNameCgs.toLowerCase().includes(s) ||
+        q.hsnCode.toLowerCase().includes(s) ||
+        q.codeDescription.toLowerCase().includes(s) ||
+        q.status.toLowerCase().includes(s)
+      );
+    });
+  }, [data, search, qualityFilter, fromDate, toDate]);
+
+  const handleDownloadFilteredCsv = () => {
+    downloadCsv(
+      `velora-quality-register-${todayFileStamp()}.csv`,
+      ['Code', 'Product', 'Group', 'Quality Name (CGS)', 'HSN', 'Code Description', 'Bale Wt (kgs)', 'Pack Wt (kgs)', 'Effective From', 'Status'],
+      filteredQualities.map((q) => [
+        q.qualityCode,
+        q.endProduct,
+        q.qualityGroup,
+        q.qualityNameCgs,
+        q.hsnCode,
+        q.codeDescription,
+        q.baleWeightKgs ?? '',
+        q.packsheetWeightKgs ?? '',
+        q.effectiveFrom || '',
+        q.status,
+      ])
+    );
+  };
 
   const canExport = can(user, 'reports', 'export');
   const canPrint = can(user, 'reports', 'print');
@@ -84,41 +135,68 @@ export function ReportsView({ user }: { user: SafeUser }) {
       </div>
 
       {/* Complete Quality Specification Register */}
-      <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041]">
-          <h2 className="text-sm font-semibold">Quality Master Register ({data.qualities.length})</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
-              <tr>
-                <th className="px-3 py-2.5 font-medium">Code</th>
-                <th className="px-3 py-2.5 font-medium">Product</th>
-                <th className="px-3 py-2.5 font-medium">Group</th>
-                <th className="px-3 py-2.5 font-medium">HSN</th>
-                <th className="px-3 py-2.5 font-medium">Code Description</th>
-                <th className="px-3 py-2.5 font-medium text-right">Bale Wt</th>
-                <th className="px-3 py-2.5 font-medium text-right">Pack Wt</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-              {data.qualities.map((q) => (
-                <tr key={q.id}>
-                  <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{q.endProduct}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
-                  <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
-                  <td className="px-3 py-2.5 font-mono text-[12.5px]">{q.codeDescription}</td>
-                  <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.baleWeightKgs, 3)}</td>
-                  <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.packsheetWeightKgs, 3)}</td>
-                  <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
+      <div className="space-y-3">
+        <ModuleFilterBar
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search register by code, product, group, HSN, description..."
+          qualityValue={qualityFilter}
+          onQualityChange={setQualityFilter}
+          qualityLabel="All Quality Groups"
+          qualityOptions={qualityOptions}
+          fromDate={fromDate}
+          onFromDateChange={setFromDate}
+          toDate={toDate}
+          onToDateChange={setToDate}
+          onDownloadCsv={handleDownloadFilteredCsv}
+          csvDisabled={filteredQualities.length === 0}
+          resultCount={filteredQualities.length}
+        />
+
+        <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#CBD5E1] dark:border-[#243041]">
+            <h2 className="text-sm font-semibold">Quality Master Register ({filteredQualities.length})</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F1F5F9] dark:bg-[#0B1120] text-[#334155] dark:text-[#CBD5E1] border-b border-[#CBD5E1] dark:border-[#243041]">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium">Code</th>
+                  <th className="px-3 py-2.5 font-medium">Product</th>
+                  <th className="px-3 py-2.5 font-medium">Group</th>
+                  <th className="px-3 py-2.5 font-medium">HSN</th>
+                  <th className="px-3 py-2.5 font-medium">Code Description</th>
+                  <th className="px-3 py-2.5 font-medium text-right">Bale Wt</th>
+                  <th className="px-3 py-2.5 font-medium text-right">Pack Wt</th>
+                  <th className="px-3 py-2.5 font-medium">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                {filteredQualities.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
+                      No qualities match your current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredQualities.map((q) => (
+                    <tr key={q.id}>
+                      <td className="px-3 py-2.5 font-mono font-semibold tabular-nums">{q.qualityCode}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">{q.endProduct}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">{q.qualityGroup}</td>
+                      <td className="px-3 py-2.5 font-mono">{q.hsnCode}</td>
+                      <td className="px-3 py-2.5 font-mono text-[12.5px]">{q.codeDescription}</td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.baleWeightKgs, 3)}</td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-right">{formatNum(q.packsheetWeightKgs, 3)}</td>
+                      <td className="px-3 py-2.5"><StatusLabel status={q.status} /></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
 
       {/* Composition Inventory Summary */}
       <section className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">

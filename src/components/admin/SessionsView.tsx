@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LogOut, RefreshCw } from 'lucide-react';
 import type { ActiveSessionInfo, SafeUser } from '../../../shared/types.ts';
 import { apiRequest, can, formatDateTime } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import { btnDangerCls, btnSecondaryCls, ConfirmDialog, EmptyState } from '../ui/Primitives.tsx';
 
 export function SessionsView({
@@ -15,6 +17,10 @@ export function SessionsView({
   const [timeoutMinutes, setTimeoutMinutes] = useState(15);
   const [loading, setLoading] = useState(true);
   const [target, setTarget] = useState<ActiveSessionInfo | null>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   const canManage = can(user, 'sessions', 'manage');
 
@@ -48,6 +54,39 @@ export function SessionsView({
     }
   };
 
+  const filteredSessions = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return sessions.filter((sess) => {
+      if (typeFilter === 'current' && !sess.isCurrent) return false;
+      if (typeFilter === 'other' && sess.isCurrent) return false;
+      if (!matchesDateRange(sess.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        sess.username.toLowerCase().includes(s) ||
+        sess.fullName.toLowerCase().includes(s) ||
+        sess.ipAddress.toLowerCase().includes(s) ||
+        sess.userAgent.toLowerCase().includes(s)
+      );
+    });
+  }, [sessions, search, typeFilter, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    downloadCsv(
+      `velora-active-sessions-${todayFileStamp()}.csv`,
+      ['Username', 'Full Name', 'Current', 'IP Address', 'Client', 'Signed In', 'Last Activity', 'Expires At'],
+      filteredSessions.map((s) => [
+        s.username,
+        s.fullName,
+        s.isCurrent ? 'Yes' : 'No',
+        s.ipAddress,
+        s.userAgent,
+        s.createdAt,
+        s.lastActivityAt,
+        s.expiresAt,
+      ])
+    );
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -65,10 +104,30 @@ export function SessionsView({
         </button>
       </div>
 
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search username, full name, IP, client..."
+        qualityValue={typeFilter}
+        onQualityChange={setTypeFilter}
+        qualityLabel="All Sessions"
+        qualityOptions={[
+          { value: 'current', label: 'Current Session' },
+          { value: 'other', label: 'Other Sessions' },
+        ]}
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={filteredSessions.length === 0}
+        resultCount={filteredSessions.length}
+      />
+
       {loading ? (
         <div className="py-12 text-center text-xs text-[#334155]">Loading active sessions...</div>
-      ) : sessions.length === 0 ? (
-        <EmptyState title="No active sessions" description="Authenticated user sessions appear here while active." />
+      ) : filteredSessions.length === 0 ? (
+        <EmptyState title="No active sessions" description="Authenticated user sessions matching your filter appear here while active." />
       ) : (
         <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
@@ -85,7 +144,7 @@ export function SessionsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                {sessions.map((s) => (
+                {filteredSessions.map((s) => (
                   <tr key={s.id} className="hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]">
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="font-mono font-semibold">{s.username}</span>

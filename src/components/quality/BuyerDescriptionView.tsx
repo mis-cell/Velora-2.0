@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Search, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import type { QualityRecord, SafeUser } from '../../../shared/types.ts';
 import { apiRequest, can, formatNum } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import { btnPrimaryCls, inputCls, labelCls, SkeletonRows } from '../ui/Primitives.tsx';
 
 type BuyerQualityRow = QualityRecord & { packingDisplay: string };
@@ -14,6 +16,9 @@ export function BuyerDescriptionView({
   onNotify: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [rows, setRows] = useState<BuyerQualityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -29,9 +34,7 @@ export function BuyerDescriptionView({
   const fetchRows = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiRequest<{ records: BuyerQualityRow[] }>(
-        `/api/buyer-descriptions?search=${encodeURIComponent(search.trim())}`
-      );
+      const res = await apiRequest<{ records: BuyerQualityRow[] }>('/api/buyer-descriptions');
       setRows(res.records);
       setSelectedId((prev) => {
         if (prev && res.records.some((r) => r.id === prev)) return prev;
@@ -42,11 +45,57 @@ export function BuyerDescriptionView({
     } finally {
       setLoading(false);
     }
-  }, [search, onNotify]);
+  }, [onNotify]);
 
   useEffect(() => {
     fetchRows();
   }, [fetchRows]);
+
+  const qualityOptions = useMemo(() => {
+    const groups = new Set<string>();
+    for (const r of rows) {
+      if (r.qualityGroup) groups.add(r.qualityGroup);
+    }
+    return Array.from(groups).sort().map((g) => ({ value: g, label: g }));
+  }, [rows]);
+
+  const filteredRows = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (qualityFilter !== 'all' && r.qualityGroup !== qualityFilter) return false;
+      if (!matchesDateRange(r.effectiveFrom || r.updatedAt || r.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        String(r.qualityCode).includes(s) ||
+        r.qualityGroup.toLowerCase().includes(s) ||
+        r.qualityNameCgs.toLowerCase().includes(s) ||
+        r.qualityNameFps.toLowerCase().includes(s) ||
+        r.groupDescription.toLowerCase().includes(s) ||
+        r.endProduct.toLowerCase().includes(s) ||
+        r.buyerDescriptions.some((bd) => bd.description.toLowerCase().includes(s))
+      );
+    });
+  }, [rows, search, qualityFilter, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    downloadCsv(
+      `velora-buyer-descriptions-${todayFileStamp()}.csv`,
+      ['#', 'Quality Code', 'Group', 'End Product', 'CGS Name', 'FPS Name', 'Group Description', 'Packing', 'Bale Wt (kgs)', 'Pack Sheet Wt (kgs)', 'Buyer Descriptions'],
+      filteredRows.map((r, idx) => [
+        idx + 1,
+        r.qualityCode,
+        r.qualityGroup,
+        r.endProduct,
+        r.qualityNameCgs,
+        r.qualityNameFps,
+        r.groupDescription,
+        r.packingDisplay,
+        r.baleWeightKgs ?? '',
+        r.packsheetWeightKgs ?? '',
+        r.buyerDescriptions.map((bd) => bd.description).join('; '),
+      ])
+    );
+  };
 
   const selected = rows.find((r) => r.id === selectedId) || null;
 
@@ -106,17 +155,23 @@ export function BuyerDescriptionView({
         </p>
       </div>
 
-      {/* Search bar */}
-      <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          placeholder="Type Quality Code or Name"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`${inputCls} pl-9`}
-        />
-      </div>
+      {/* Search, Quality Filter, Date Filter & CSV Download */}
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search quality code, name, description..."
+        qualityValue={qualityFilter}
+        onQualityChange={setQualityFilter}
+        qualityLabel="All Quality Groups"
+        qualityOptions={qualityOptions}
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={filteredRows.length === 0}
+        resultCount={filteredRows.length}
+      />
 
       {/* Master List */}
       <div className="bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden">
@@ -138,14 +193,14 @@ export function BuyerDescriptionView({
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
               {loading ? (
                 <SkeletonRows rows={5} cols={9} />
-              ) : rows.length === 0 ? (
+              ) : filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="p-8 text-center text-[#334155] dark:text-[#CBD5E1]">
-                    No qualities match your search.
+                    No qualities match your current filter.
                   </td>
                 </tr>
               ) : (
-                rows.map((r, idx) => {
+                filteredRows.map((r, idx) => {
                   const isSel = r.id === selectedId;
                   return (
                     <tr

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type {
   QualityDetailResponse,
@@ -7,6 +7,8 @@ import type {
   SafeUser,
 } from '../../../shared/types.ts';
 import { apiRequest, can, formatDateTime, formatNum } from '../../lib/api.ts';
+import { downloadCsv, matchesDateRange, todayFileStamp } from '../../lib/csv.ts';
+import { ModuleFilterBar } from '../ui/ModuleFilterBar.tsx';
 import {
   btnDangerCls,
   btnPrimaryCls,
@@ -28,6 +30,10 @@ export function QualityApprovalView({
   onNotify: (type: 'success' | 'error' | 'warning' | 'info', msg: string) => void;
 }) {
   const [statusFilter, setStatusFilter] = useState<QualityStatus>('Pending');
+  const [search, setSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [counts, setCounts] = useState({ Pending: 0, Approved: 0, Rejected: 0 });
   const [list, setList] = useState<QualityRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialQualityId);
@@ -112,6 +118,49 @@ export function QualityApprovalView({
     }
   };
 
+  const qualityOptions = useMemo(() => {
+    const groups = new Set<string>();
+    for (const r of list) {
+      if (r.qualityGroup) groups.add(r.qualityGroup);
+    }
+    return Array.from(groups).sort().map((g) => ({ value: g, label: g }));
+  }, [list]);
+
+  const filteredList = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return list.filter((item) => {
+      if (qualityFilter !== 'all' && item.qualityGroup !== qualityFilter) return false;
+      if (!matchesDateRange(item.effectiveFrom || item.updatedAt || item.createdAt, fromDate, toDate)) return false;
+      if (!s) return true;
+      return (
+        String(item.qualityCode).includes(s) ||
+        item.qualityGroup.toLowerCase().includes(s) ||
+        item.qualityNameCgs.toLowerCase().includes(s) ||
+        item.endProduct.toLowerCase().includes(s) ||
+        item.hsnCode.toLowerCase().includes(s)
+      );
+    });
+  }, [list, search, qualityFilter, fromDate, toDate]);
+
+  const handleDownloadCsv = () => {
+    downloadCsv(
+      `velora-approvals-${statusFilter.toLowerCase()}-${todayFileStamp()}.csv`,
+      ['#', 'Quality Code', 'Group', 'End Product', 'Quality Name (CGS)', 'HSN Code', 'Effective From', 'Status', 'Approved By', 'Reason'],
+      filteredList.map((item, idx) => [
+        `${idx + 1}/${filteredList.length}`,
+        item.qualityCode,
+        item.qualityGroup,
+        item.endProduct,
+        item.qualityNameCgs,
+        item.hsnCode,
+        item.effectiveFrom || '',
+        item.status,
+        item.approvedBy || '',
+        item.approvalReason || '',
+      ])
+    );
+  };
+
   const q = detail?.quality;
   const c = detail?.compositions;
 
@@ -146,11 +195,28 @@ export function QualityApprovalView({
         </div>
       </div>
 
+      <ModuleFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search approval queue by code, group, name, HSN..."
+        qualityValue={qualityFilter}
+        onQualityChange={setQualityFilter}
+        qualityLabel="All Quality Groups"
+        qualityOptions={qualityOptions}
+        fromDate={fromDate}
+        onFromDateChange={setFromDate}
+        toDate={toDate}
+        onToDateChange={setToDate}
+        onDownloadCsv={handleDownloadCsv}
+        csvDisabled={filteredList.length === 0}
+        resultCount={filteredList.length}
+      />
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left Queue */}
         <section className="xl:col-span-4 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#243041] rounded-lg overflow-hidden no-print">
           <div className="px-4 py-2.5 bg-[#F1F5F9] dark:bg-[#0B1120] border-b border-[#CBD5E1] dark:border-[#243041] text-xs font-semibold">
-            {statusFilter} Queue ({list.length})
+            {statusFilter} Queue ({filteredList.length})
           </div>
           <div className="overflow-x-auto max-h-[680px]">
             <table className="w-full text-left text-xs">
@@ -167,14 +233,14 @@ export function QualityApprovalView({
                   <tr>
                     <td colSpan={4} className="p-6 text-center text-[#334155]">Loading queue...</td>
                   </tr>
-                ) : list.length === 0 ? (
+                ) : filteredList.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="p-6 text-center text-[#334155] dark:text-[#CBD5E1]">
-                      No {statusFilter.toLowerCase()} qualities found.
+                      No {statusFilter.toLowerCase()} qualities match your filter.
                     </td>
                   </tr>
                 ) : (
-                  list.map((item, idx) => {
+                  filteredList.map((item, idx) => {
                     const selected = selectedId === item.id;
                     return (
                       <tr
@@ -186,7 +252,7 @@ export function QualityApprovalView({
                             : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
                         }`}
                       >
-                        <td className="px-3 py-3 font-mono tabular-nums whitespace-nowrap">{idx + 1}/{list.length}</td>
+                        <td className="px-3 py-3 font-mono tabular-nums whitespace-nowrap">{idx + 1}/{filteredList.length}</td>
                         <td className="px-3 py-3 font-mono font-semibold tabular-nums whitespace-nowrap">{item.qualityCode}</td>
                         <td className="px-3 py-3 whitespace-nowrap">{item.qualityGroup}</td>
                         <td className="px-3 py-3 max-w-[180px] truncate">{item.qualityNameCgs}</td>
