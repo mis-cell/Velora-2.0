@@ -58,6 +58,7 @@ import {
   syncDatabaseToPostgres,
   type PostgresSyncState,
 } from './postgres.ts';
+import { veloraMasterSyncer } from './veloraMasterSync.ts';
 
 export interface StoredUser {
   id: string;
@@ -256,6 +257,9 @@ class VeloraStore {
       if (envChanged || pruned > 0) {
         this.syncState = await syncDatabaseToPostgres(pool, this.syncState, this.db);
       }
+
+      // Initial non-destructive sync of all qualities to target DB (velora.qulity_master)
+      this.syncQualitiesToVeloraMaster(this.db.qualities, true).catch(() => {});
     } catch (err) {
       await pool.end().catch(() => {});
       this.pool = null;
@@ -340,6 +344,32 @@ class VeloraStore {
     this.persistLocal(data);
   }
 
+  private async syncQualitiesToVeloraMaster(qualities: QualityRecord[], isStartup = false): Promise<void> {
+    if (qualities.length === 0 && !isStartup) return;
+    try {
+      if (isStartup) {
+        const schema = await veloraMasterSyncer.connectAndEnsureSchema();
+        if (!schema.ready || !schema.config) return;
+        if (schema.addedColumns.length > 0) {
+          console.log(
+            `[VeloraSync] Added missing columns to "${schema.config.database}.${schema.config.schema}.${schema.config.table}": ${schema.addedColumns.join(', ')}`
+          );
+        }
+      }
+      const res = await veloraMasterSyncer.syncQualities(qualities);
+      if (res) {
+        console.log(
+          `[VeloraSync] Synced to "${res.database}.${res.table}" (${res.inserted} inserted, ${res.updated} updated)`
+        );
+      }
+    } catch (err) {
+      console.error(
+        '[VeloraSync] Failed to sync qualities to target velora.qulity_master:',
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+
   /** Serializes read/write operations so login & session creation remain strictly atomic */
   public async withTransaction<T>(fn: (db: VeloraDatabase) => T | Promise<T>, save = true): Promise<T> {
     let release!: () => void;
@@ -349,12 +379,22 @@ class VeloraStore {
     });
     await prev;
     const pool = this.pool;
+    const prevQualities = save && pool ? this.syncState.qualities : null;
     const backup = save && pool ? structuredClone(this.db) : null;
     try {
       const result = await fn(this.db);
       if (save) {
         if (pool) {
-          this.syncState = await syncDatabaseToPostgres(pool, this.syncState, this.db);
+          const nextState = await syncDatabaseToPostgres(pool, this.syncState, this.db);
+          this.syncState = nextState;
+          if (prevQualities) {
+            const changed = this.db.qualities.filter(
+              (q) => prevQualities.get(q.id) !== nextState.qualities.get(q.id)
+            );
+            if (changed.length > 0) {
+              this.syncQualitiesToVeloraMaster(changed).catch(() => {});
+            }
+          }
         } else {
           this.persistLocal(this.db);
         }
