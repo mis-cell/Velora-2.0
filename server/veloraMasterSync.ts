@@ -181,11 +181,51 @@ export interface VeloraMasterSyncResult {
   idColumn: 'id' | 'velora2_id';
 }
 
+interface TargetColumnMeta {
+  actualName: string;
+  dataType: string;
+  isNullable: boolean;
+  hasDefault: boolean;
+  isIdentity: boolean;
+  maxLength: number | null;
+}
+
+function buildFallbackValueForRequiredColumn(col: TargetColumnMeta, q: QualityRecord, qUuid: string): unknown {
+  const lower = col.actualName.toLowerCase();
+  const t = col.dataType.toLowerCase();
+  const maxLen = col.maxLength && col.maxLength > 0 ? col.maxLength : null;
+  const clipStr = (s: string) => (maxLen ? s.slice(0, maxLen) : s);
+
+  if (t === 'uuid') return qUuid;
+  if (t === 'boolean') return false;
+  if (t === 'date') return dateOnly(q.effectiveFrom) || new Date().toISOString().slice(0, 10);
+  if (t.includes('timestamp')) return isoOrNull(q.createdAt) || new Date().toISOString();
+
+  if (t === 'integer' || t === 'smallint' || t === 'bigint' || t === 'numeric' || t === 'decimal' || t === 'real' || t === 'double precision') {
+    if (lower.includes('quality') || lower.includes('code') || lower.endsWith('id')) {
+      return q.qualityCode;
+    }
+    return 0;
+  }
+
+  // Character / text columns
+  if (lower.includes('buyerqualityid') || lower === 'qualityid' || lower === 'quality_id' || lower.includes('code')) {
+    return clipStr(String(q.qualityCode));
+  }
+  if (lower.includes('name') || lower.includes('desc')) {
+    return clipStr(q.qualityNameCgs || q.groupDescription || String(q.qualityCode));
+  }
+  if (lower.includes('status')) {
+    return clipStr(q.status || 'Pending');
+  }
+  return '';
+}
+
 class VeloraMasterSyncer {
   private pool: pg.Pool | null = null;
   private config: VeloraMasterSyncConfig | null = null;
   private idColumn: 'id' | 'velora2_id' = 'id';
-  private colTypes: Map<string, string> = new Map();
+  private colMeta: Map<string, TargetColumnMeta> = new Map();
   private schemaReady = false;
 
   public async connectAndEnsureSchema(): Promise<{ ready: boolean; addedColumns: string[]; config: VeloraMasterSyncConfig | null }> {
@@ -281,14 +321,33 @@ class VeloraMasterSyncer {
         }
       }
 
-      // Reload final column types for safe parameter coercion
-      const finalColsRes = await client.query<{ column_name: string; data_type: string }>(
-        `SELECT column_name, data_type
+      // Reload final column metadata (casing, nullability, defaults, max length) for safe insert/update
+      const finalColsRes = await client.query<{
+        column_name: string;
+        data_type: string;
+        is_nullable: string;
+        column_default: string | null;
+        is_identity: string;
+        character_maximum_length: number | null;
+      }>(
+        `SELECT column_name, data_type, is_nullable, column_default, is_identity, character_maximum_length
          FROM information_schema.columns
          WHERE table_schema = $1 AND table_name = $2`,
         [cfg.schema, cfg.table]
       );
-      this.colTypes = new Map(finalColsRes.rows.map((r) => [r.column_name.toLowerCase(), r.data_type.toLowerCase()]));
+      this.colMeta = new Map(
+        finalColsRes.rows.map((r) => [
+          r.column_name.toLowerCase(),
+          {
+            actualName: r.column_name,
+            dataType: r.data_type.toLowerCase(),
+            isNullable: r.is_nullable === 'YES',
+            hasDefault: r.column_default !== null && r.column_default !== '',
+            isIdentity: r.is_identity === 'YES',
+            maxLength: r.character_maximum_length,
+          },
+        ])
+      );
 
       await client.query('COMMIT');
       this.schemaReady = true;
@@ -302,7 +361,8 @@ class VeloraMasterSyncer {
   }
 
   /**
-   * Upserts the supplied qualities into velora.qulity_master without touching any extra existing columns.
+   * Upserts the supplied qualities into velora.qulity_master without touching any extra existing columns on UPDATE.
+   * For INSERT of brand-new rows, automatically supplies safe values for any extra legacy NOT NULL columns without defaults.
    */
   public async syncQualities(qualities: QualityRecord[]): Promise<VeloraMasterSyncResult | null> {
     if (!this.schemaReady) {
@@ -321,20 +381,33 @@ class VeloraMasterSyncer {
     try {
       await client.query('BEGIN');
 
-      const qcType = this.colTypes.get('quality_code') || 'integer';
-      const idType = this.colTypes.get(this.idColumn) || 'uuid';
-      const idColIdent = qIdent(this.idColumn);
+      const qcMeta = this.colMeta.get('quality_code');
+      const qcType = qcMeta?.dataType || 'integer';
+      const idMeta = this.colMeta.get(this.idColumn);
+      const idType = idMeta?.dataType || 'uuid';
+      const idColIdent = qIdent(idMeta?.actualName || this.idColumn);
+      const mirroredLowerNames = new Set<string>([
+        this.idColumn.toLowerCase(),
+        ...QUALITY_SYNC_COLUMNS.map((c) => c.name.toLowerCase()),
+      ]);
+
+      // Extra legacy NOT NULL columns without defaults (e.g. "BUYERQUALITYID")
+      const extraRequiredCols = Array.from(this.colMeta.values()).filter(
+        (m) => !mirroredLowerNames.has(m.actualName.toLowerCase()) && !m.isNullable && !m.hasDefault && !m.isIdentity
+      );
 
       for (const q of qualities) {
         const qUuid = toUuid(q.id);
         const qcVal = coerceValueForPgType(q.qualityCode, qcType);
 
         // Build column/value list containing ONLY mirrored columns (preserves all existing custom columns on UPDATE)
-        const cols: string[] = [this.idColumn];
+        const cols: string[] = [idMeta?.actualName || this.idColumn];
         const vals: unknown[] = [coerceValueForPgType(qUuid, idType)];
         for (const spec of QUALITY_SYNC_COLUMNS) {
-          const existingType = this.colTypes.get(spec.name.toLowerCase()) || spec.sqlType;
-          cols.push(spec.name);
+          const meta = this.colMeta.get(spec.name.toLowerCase());
+          const actualName = meta?.actualName || spec.name;
+          const existingType = meta?.dataType || spec.sqlType;
+          cols.push(actualName);
           vals.push(coerceValueForPgType(spec.value(q), existingType));
         }
 
@@ -347,12 +420,13 @@ class VeloraMasterSyncer {
         let matchParam: unknown = vals[0];
 
         if (byIdRes.rowCount === 0) {
+          const qcColIdent = qIdent(qcMeta?.actualName || 'quality_code');
           const byCodeRes = await client.query<{ matched: number }>(
-            `SELECT 1 AS matched FROM ${fullTable} WHERE "quality_code" = $1 LIMIT 1`,
+            `SELECT 1 AS matched FROM ${fullTable} WHERE ${qcColIdent} = $1 LIMIT 1`,
             [qcVal]
           );
           if ((byCodeRes.rowCount || 0) > 0) {
-            matchWhere = `"quality_code" = $1`;
+            matchWhere = `${qcColIdent} = $1`;
             matchParam = qcVal;
           } else {
             matchWhere = '';
@@ -367,11 +441,18 @@ class VeloraMasterSyncer {
           );
           updated++;
         } else {
-          const colList = cols.map(qIdent).join(', ');
-          const placeholders = cols.map((_, idx) => `$${idx + 1}`).join(', ');
+          // Include safe fallback values for any legacy NOT NULL columns with no default on INSERT
+          const insertCols = [...cols];
+          const insertVals = [...vals];
+          for (const extra of extraRequiredCols) {
+            insertCols.push(extra.actualName);
+            insertVals.push(buildFallbackValueForRequiredColumn(extra, q, qUuid));
+          }
+          const colList = insertCols.map(qIdent).join(', ');
+          const placeholders = insertCols.map((_, idx) => `$${idx + 1}`).join(', ');
           await client.query(
             `INSERT INTO ${fullTable} (${colList}) VALUES (${placeholders})`,
-            vals
+            insertVals
           );
           inserted++;
         }
